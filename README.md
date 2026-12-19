@@ -1,90 +1,95 @@
-# Ludo Arena — Python FastAPI + React.js
+# Ludo Arena — Play Ludo Online or vs Computer
 
-A cross-platform 2D animated Ludo web & mobile-browser game built with **Python FastAPI** (REST + WebSockets) for real-time multiplayer rooms and **React.js (Vite)** with SVG + CSS 2D animations for gameplay.
+A modern, 2D animated Ludo game you can play on your **PC, Android phone, or iPhone** right in the browser.  
+It uses **React 19 + Vite 6** for smooth 2D board animations and **Python + FastAPI + WebSockets** for instant multiplayer rooms.
 
 ---
 
-## Features
+## Tech Stack Used
 
-- **Unified 15×15 2D Board & Dynamic Corner Scaling**:
-  - Supports **2, 3, or 4 players** on a single board.
-  - **2 Players** automatically activate opposite diagonal corners (**Red** top-left & **Yellow** bottom-right).
+| Part | Technology | What It Does |
+| --- | --- | --- |
+| **Frontend** | React 19 + Vite 6 | Fast UI, Home/Lobby/Game screens, Computer AI mode |
+| **2D Graphics** | SVG + CSS Keyframe Animations | Crisp 15×15 board, tile-by-tile token hopping, dice spin, capture knockback, confetti win screen |
+| **Backend** | Python 3 + FastAPI (`0.168`) + Uvicorn (`0.57`) | Room creation, room codes, turn checks, and live WebSocket sync (`websockets`) |
+| **Testing** | Pytest (`9.2`) + Node Test Runner | Automated tests for Ludo rules, board coordinates, AI, and WebSocket rooms |
+
+---
+
+## What This Game Can Do
+
+- **Play with Computer**: Pick **2, 3, or 4 players** and play immediately against smart AI bots (`Bot 1`, `Bot 2`, `Bot 3`).
+- **Play with Friends (Live Rooms)**:
+  - Host clicks **Create Friend Room** and gets a 6-character code.
+  - Friends type the code into **Join with Code** and click **Submit**.
+  - Players are named automatically (`Player 1`, `Player 2`, `Player 3`, `Player 4`) — no sign-up needed.
+  - Host clicks **Start Game** as soon as 2 or more players join.
+- **Smart Single Board**:
+  - **2 Players** automatically sit on opposite diagonal corners (**Red** and **Yellow**).
   - **3 Players** activate **Red, Green, Yellow**; **4 Players** activate all 4 corners.
-- **Two Modes**:
-  - **Play with Computer**: Local AI opponents (`Bot 1`, `Bot 2`, `Bot 3`) with heuristic capture/safety scoring.
-  - **Play with Friends**: Live room codes via FastAPI WebSockets, **Join with Code + Submit**, automatic `Player 1`–`Player 4` naming, Host-only **Start Game** (enabled at `> 1` player), and disconnect/host-promotion handling.
-- **Standard Ludo Rules & 2D Animations**:
-  - Roll `6` to unlock tokens, 3 consecutive `6`s turn pass, star safe squares, capture opponent tokens (with 2D knockback animation back to yard), bonus turn on `6` / capture / finishing a token, tile-by-tile hopping animation, and exact roll into the home triangle.
-  - Animated 2D confetti win celebration, final rankings, and **Host-only "Restart Game"** inside the **exact same room/session** without disconnecting anyone or changing the room code.
+- **Classic Ludo Rules**:
+  - Roll a **6** to bring a token out of home.
+  - Star tiles are **safe** (no captures).
+  - Land on an opponent's token to knock it back to their home yard and earn a **bonus roll**.
+  - Roll **6** or reach the center triangle for a **bonus roll** (rolling three **6**s in a row passes the turn).
+- **Win Celebration & Same-Room Restart**:
+  - Confetti, trophy banner, and final rankings (`#1`–`#4`).
+  - Only the **Host** sees **Restart Game**, which resets the board for the **exact same players in the same room** without changing the room code.
 
 ---
 
-## Project Structure
+## Folder Guide
 
 ```text
 ludo/
 ├── README.md
-├── .gitignore
-├── backend/
-│   ├── venv/                     # Python virtual environment (pre-created locally)
-│   ├── pytest.ini
-│   ├── requirements.txt
+├── backend/                  # Python FastAPI multiplayer server
+│   ├── venv/                 # Python virtual environment (ready to use)
+│   ├── requirements.txt      # FastAPI, Uvicorn, WebSockets, Pytest, HTTPX
 │   ├── app/
-│   │   ├── main.py               # FastAPI app + WS /ws/{client_id} + /health
-│   │   ├── room_manager.py       # Room codes, host guards, disconnects
-│   │   ├── game_logic.py         # Ludo rules, captures, rankings, restart
-│   │   ├── board_coords.py       # 52-tile track & safe indices
-│   │   └── constants.py          # Dynamic 2/3/4 corner color mapping
+│   │   ├── main.py           # FastAPI server + WebSocket endpoint (/ws/{client_id})
+│   │   ├── room_manager.py   # Room codes, host controls, disconnect handling
+│   │   ├── game_logic.py     # Official Ludo rules, captures, win & restart
+│   │   ├── board_coords.py   # 52-tile board path & safe squares
+│   │   └── constants.py      # 2/3/4 player corner mapping
 │   └── tests/
-│       └── test_ludo_backend.py  # FastAPI + WebSocket + engine pytest suite
-└── frontend/
+│       └── test_ludo_backend.py
+└── frontend/                 # React.js + Vite web app
     ├── package.json
-    ├── vite.config.js            # Vite dev server (port 5173, host: true)
-    ├── index.html
+    ├── vite.config.js        # Runs on port 5173 and allows Wi-Fi phone access
     ├── src/
-    │   ├── main.jsx
-    │   ├── App.jsx
-    │   ├── styles.css            # 2D hop, knockback, dice & confetti animations
     │   ├── context/GameContext.jsx
-    │   ├── services/wsClient.js  # Auto-detects localhost or PC LAN IP for WS
-    │   ├── engine/               # Local computer mode rules, coords & AI
-    │   └── components/
-    │       ├── HomeScreen.jsx    # Play with Computer + Create/Join with Code
-    │       ├── LobbyScreen.jsx   # Room code, live players, Host Start
-    │       ├── GameScreen.jsx    # HUD, board, dice, win overlay
-    │       ├── LudoBoard.jsx     # 15x15 SVG board + animated tokens
-    │       ├── AnimatedDice.jsx
-    │       └── WinCelebrationOverlay.jsx
+    │   ├── services/wsClient.js
+    │   ├── engine/           # Local Computer AI & game rules
+    │   └── components/       # HomeScreen, LobbyScreen, GameScreen, LudoBoard, Dice, WinOverlay
     └── tests/
         └── engine.test.js
 ```
 
 ---
 
-## 1. Software You Need to Install
+## 1. Software You Need to Install (One-Time Setup)
 
-Before running on a new PC, install the following tools:
+If you are setting this up on a new computer, install these free tools:
 
-| Software | Minimum Version | Purpose | Download / Install |
-| --- | --- | --- | --- |
-| **Python** | 3.10+ (tested on 3.15) | Runs FastAPI backend & `venv` | https://www.python.org/downloads/ |
-| **Node.js & npm** | Node 18+ (tested on Node 24) | Runs React.js / Vite frontend | https://nodejs.org/ |
-| **Git** | Any recent version | Clone / manage repository | https://git-scm.com/downloads |
-| **Modern Browser** | Chrome / Safari / Edge / Firefox | Run the React UI on PC & phones | Pre-installed on OS |
+1. **Python (3.10 or newer)** — https://www.python.org/downloads/
+2. **Node.js LTS (18 or newer, includes `npm`)** — https://nodejs.org/
+3. **Git** *(optional, for cloning)* — https://git-scm.com/downloads
+4. **A Web Browser** (Chrome, Safari, Edge, or Firefox)
 
-### Quick Install Commands by OS
+### Quick Install Commands
 
-- **macOS (Homebrew)**:
+- **macOS (using Homebrew)**:
   ```bash
   brew install python node git
   ```
-- **Windows (winget in PowerShell)**:
+- **Windows (PowerShell)**:
   ```powershell
   winget install Python.Python.3.12
   winget install OpenJS.NodeJS.LTS
   winget install Git.Git
   ```
-  *(During Windows Python installation, check **"Add Python to PATH"**.)*
+  *(Important on Windows: tick **"Add Python to PATH"** if using the Python installer.)*
 - **Ubuntu / Debian Linux**:
   ```bash
   sudo apt update
@@ -93,145 +98,97 @@ Before running on a new PC, install the following tools:
 
 ---
 
-## 2. Running Locally on PC (macOS, Linux, Windows)
+## 2. How to Run Locally on Your PC
 
-> **Note:** On this machine, `backend/venv` and `frontend/node_modules` are **already created and installed**. If you copy this project to a brand-new PC, run the setup commands first; otherwise jump straight to activating and starting the servers.
+> **Good to know:** On this machine, `backend/venv` and `frontend/node_modules` are **already set up**. If you move this folder to another PC, run the "First time only" commands below first.
 
-### Step A — Start the Python FastAPI Backend (`Port 8000`)
+### Step 1: Start the Python FastAPI Backend (`Port 8000`)
 
-#### macOS / Linux (zsh / bash)
+#### On macOS / Linux
 ```bash
 cd backend
 
-# (Only needed on a fresh PC) Create & install into virtual environment:
-python3 -m venv venv
-source venv/bin/activate
-pip install -r requirements.txt
+# First time only on a new PC:
+# python3 -m venv venv && source venv/bin/activate && pip install -r requirements.txt
 
-# If backend/venv already exists, just activate and start:
+# Activate the virtual environment and start FastAPI:
 source venv/bin/activate
 uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
-#### Windows (PowerShell)
+#### On Windows (PowerShell)
 ```powershell
 cd backend
 
-# (Only needed on a fresh PC) Create & install into virtual environment:
-python -m venv venv
-.\venv\Scripts\Activate.ps1
-pip install -r requirements.txt
+# First time only on a new PC:
+# python -m venv venv
+# .\venv\Scripts\Activate.ps1
+# pip install -r requirements.txt
 
-# Start the FastAPI server:
+# Activate the virtual environment and start FastAPI:
+.\venv\Scripts\Activate.ps1
 uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
-*(If PowerShell blocks script execution, run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once, or use Command Prompt: `venv\Scripts\activate.bat`.)*
+*(If PowerShell blocks activation, run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once, or use Command Prompt: `venv\Scripts\activate.bat`.)*
 
-Verify the backend is running by opening `http://localhost:8000/health` in your browser — you should see:
-```json
-{"ok":true,"service":"ludo-fastapi-backend"}
-```
+Check it works by opening `http://localhost:8000/health` — you should see `{"ok":true,"service":"ludo-fastapi-backend"}`.
 
 ---
 
-### Step B — Start the React.js Frontend (`Port 5173`)
+### Step 2: Start the React.js Frontend (`Port 5173`)
 
-Open a **second terminal** in the project root:
+Open a **second terminal** in the `ludo` folder:
 
 ```bash
 cd frontend
 
-# (Only needed on a fresh PC) Install npm dependencies:
-npm install
+# First time only on a new PC:
+# npm install
 
-# Start Vite dev server (listens on localhost AND your local Wi-Fi network):
+# Start the React app:
 npm run dev
 ```
 
-Open **`http://localhost:5173`** in your PC browser:
-- Click **Start Computer Match** to play offline immediately against AI bots.
-- Open **two browser tabs** at `http://localhost:5173` to test **Play with Friends**:
-  1. Tab 1 → **Create Friend Room** (becomes `Player 1` / Host, shows 6-character code).
-  2. Tab 2 → Type the code into **Join with Code** → click **Submit** (becomes `Player 2`).
-  3. Tab 1 (Host) → click **Start Game** (activates opposite diagonal corners for 2 players).
+Now open **`http://localhost:5173`** in your browser!
+
+- **To play vs Bots**: Pick `2`, `3`, or `4` players and click **Start Computer Match**.
+- **To test multiplayer on one PC**: Open `http://localhost:5173` in **two browser tabs**. Click **Create Friend Room** in Tab 1, copy the code into **Join with Code → Submit** in Tab 2, and click **Start Game** in Tab 1.
 
 ---
 
-## 3. Running & Playing on Both Mobile OS (Android & iOS Phones)
+## 3. How to Play on Android & iPhone (Same Wi‑Fi)
 
-Because the React frontend runs with `host: true` (`vite.config.js`) and the WebSocket client automatically uses the page's hostname (`ws://<HOST>:8000`), **any Android phone, iPhone/iPad, and PC on the same Wi-Fi network can play together in real time** with no extra app store install required.
+You don't need to install anything from the Play Store or App Store. Any **Android phone**, **iPhone/iPad**, and **PC** on the same Wi‑Fi can play together in the same room!
 
-### Step 1 — Find Your PC's Local Wi-Fi IP Address
-- **macOS**:
-  ```bash
-  ipconfig getifaddr en0
-  ```
-  *(Example output: `192.168.1.25`)*
-- **Windows**:
-  ```powershell
-  ipconfig
-  ```
-  Look for **IPv4 Address** under your Wi-Fi adapter (e.g., `192.168.1.25`).
-- **Linux**:
-  ```bash
-  hostname -I
-  ```
+### Step 1: Find Your PC's Wi‑Fi IP Address
+- **macOS**: run `ipconfig getifaddr en0` *(example: `192.168.1.25`)*
+- **Windows**: run `ipconfig` and copy the **IPv4 Address** under Wi‑Fi
+- **Linux**: run `hostname -I`
 
-### Step 2 — Ensure Both Servers Listen on `0.0.0.0`
-1. **Backend** (already uses `--host 0.0.0.0`):
-   ```bash
-   uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
-   ```
-2. **Frontend** (`frontend/vite.config.js` already sets `host: true`):
-   ```bash
-   npm run dev
-   ```
+### Step 2: Allow Incoming Connections (If Asked)
+If your Mac or Windows Firewall asks to allow `python` or `node` network access, click **Allow** (ports `8000` and `5173`).
 
-### Step 3 — Allow Ports `5173` and `8000` in Your Firewall (If Prompted)
-- **macOS**: If macOS asks *"Do you want the application Python / node to accept incoming network connections?"*, click **Allow** (or check *System Settings → Network → Firewall*).
-- **Windows**: Allow Python and Node.js on **Private networks** when Windows Defender Firewall prompts, or allow TCP ports `5173` and `8000`.
+### Step 3: Open on Your Phones
+Make sure your **PC, Android phone, and iPhone** are on the **same Wi‑Fi**:
 
-### Step 4 — Open on Android & iPhone
-Make sure your **PC, Android phone, and iPhone** are connected to the **same Wi-Fi network**:
+- **Android (Chrome)**: Open `http://<YOUR_PC_IP>:5173` *(example: `http://192.168.1.25:5173`)*
+  - *Tip*: Tap `⋮` → **Add to Home screen** to use it like an app.
+- **iPhone / iPad (Safari)**: Open `http://<YOUR_PC_IP>:5173`
+  - *Tip*: Tap **Share** → **Add to Home Screen** to launch it full-screen.
 
-- **Android Phone (Chrome / Edge / Firefox)**:
-  1. Open Chrome and navigate to:
-     ```text
-     http://<YOUR_PC_IP>:5173
-     ```
-     *(e.g., `http://192.168.1.25:5173`)*
-  2. *(Optional)* Tap Chrome menu (`⋮`) → **Add to Home screen** to launch it full-screen like a native app.
-
-- **iOS Phone / iPad (Safari)**:
-  1. Open Safari and navigate to:
-     ```text
-     http://<YOUR_PC_IP>:5173
-     ```
-     *(e.g., `http://192.168.1.25:5173`)*
-  2. *(Optional)* Tap the **Share** button → **Add to Home Screen** to launch it like an app.
-
-- **Cross-Device Multiplayer Test**:
-  - Create a room on your **PC** (or iPhone), then enter the room code in **Join with Code → Submit** on your **Android phone** and **iPhone**!
-  - If your phone connects over a custom domain/tunnel or different backend host, tap **FastAPI Backend Settings** at the bottom of the Home Screen to enter `http://<YOUR_BACKEND_HOST>:8000`.
-
-### Optional: Native `.apk` / `.ipa` Packaging (Android Studio / Xcode)
-If you later want to bundle `frontend/dist` as standalone installable Android/iOS store binaries:
-- Install **Android Studio** (for Android SDK) on Windows/macOS/Linux, and **Xcode** (for iOS SDK) on macOS.
-- Build the static bundle (`cd frontend && npm run build`) and wrap `frontend/dist` with [Capacitor](https://capacitorjs.com/) (`npx cap init`, `npx cap add android`, `npx cap add ios`, `npx cap sync`), pointing **FastAPI Backend Settings** (or `VITE_BACKEND_URL`) to your deployed FastAPI server URL.
+The frontend automatically connects to `ws://<YOUR_PC_IP>:8000`. If you ever use a custom backend address, tap **FastAPI Backend Settings** at the bottom of the Home Screen and type it in (even `192.168.1.25:8000` works automatically).
 
 ---
 
-## 4. Running Automated Tests & Production Build
+## 4. Run Automated Tests & Build
 
-### Backend Tests (`pytest`)
 ```bash
+# Backend tests (FastAPI, WebSockets, Ludo rules)
 cd backend
 source venv/bin/activate     # Windows: .\venv\Scripts\Activate.ps1
 pytest -v
-```
 
-### Frontend Tests & Production Build
-```bash
+# Frontend tests & production build
 cd frontend
 npm test
 npm run build
@@ -239,13 +196,13 @@ npm run build
 
 ---
 
-## 5. Troubleshooting
+## 5. Common Fixes
 
-- **Phone cannot open `http://<YOUR_PC_IP>:5173`**:
-  - Confirm PC and phone are on the exact same Wi-Fi (not Guest Wi-Fi with client isolation).
-  - Confirm firewall allows incoming connections on ports `5173` and `8000`.
-- **"Cannot connect to FastAPI server" in Friends mode**:
-  - Make sure Terminal 1 (`uvicorn app.main:app --reload --host 0.0.0.0 --port 8000`) is running and `http://localhost:8000/health` responds with `{"ok":true}`.
-- **Port `8000` or `5173` already in use**:
-  - Stop any existing process on that port, or start uvicorn on another port (e.g., `--port 8001`) and update **FastAPI Backend Settings** in the app UI to `http://localhost:8001`.
-
+- **Phone says "Site can't be reached"**:
+  - Make sure both terminals are running (`uvicorn ... --host 0.0.0.0 --port 8000` and `npm run dev`).
+  - Make sure the PC and phone are on the same regular Wi‑Fi (not a Guest Wi‑Fi that blocks device-to-device traffic).
+  - Allow ports `5173` and `8000` through your PC firewall.
+- **"Cannot connect to FastAPI server" when joining/creating a room**:
+  - Check that `http://localhost:8000/health` works in your browser.
+- **Port already in use**:
+  - Start FastAPI on a free port like `--port 8001`, then open **FastAPI Backend Settings** on the Home Screen and set `http://localhost:8001`.
