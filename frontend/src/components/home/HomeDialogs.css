@@ -1,0 +1,29 @@
+.field .code-input {
+  text-align: center;
+  font: 700 1.8rem var(--display);
+  letter-spacing: .18em;
+  padding-left: .6em;
+}
+.player-count { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; }
+.player-count button {
+  background: #0b2063;
+  border-radius: 16px;
+  border: 2px solid #4774c9;
+  display: grid;
+  justify-items: center;
+  padding: 10px 0;
+  gap: 4px;
+}
+.player-count b { font-size: 1.8rem; }
+.player-count button[aria-pressed=true] {
+  background: #285cc2;
+  border-color: var(--gold);
+  box-shadow: 0 0 12px #ffd13e55;
+}
+.corner-colors { display: flex; gap: 3px; margin: 6px 0 2px; }
+.corner-colors span {
+  width: 12px;
+  height: 12px;
+  border: 1px solid white;
+  border-radius: 50%;
+}

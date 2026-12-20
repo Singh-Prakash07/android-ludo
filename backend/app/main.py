@@ -1,11 +1,17 @@
 import asyncio
 import json
+from pathlib import Path
+
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+
 from .room_manager import RoomManager
 
+FRONTEND_DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
 
-def create_app() -> FastAPI:
+
+def create_app(frontend_dir: Path = FRONTEND_DIST) -> FastAPI:
     app = FastAPI(title="Ludo Arena API", version="1.0.0")
     app.add_middleware(
         CORSMiddleware,
@@ -42,6 +48,9 @@ def create_app() -> FastAPI:
     @app.websocket("/ws/{client_id}")
     async def websocket_endpoint(websocket: WebSocket, client_id: str):
         await websocket.accept()
+        if client_id in connections:
+            await websocket.close(code=1008, reason="Player already connected")
+            return
         connections[client_id] = websocket
 
         try:
@@ -69,10 +78,12 @@ def create_app() -> FastAPI:
                 broadcast_event = None
 
                 if action == "create_room":
-                    result = manager.create_room(client_id, payload.get("maxPlayers", 4))
+                    result = manager.create_room(
+                        client_id, payload.get("maxPlayers", 4), payload.get("name")
+                    )
                     broadcast_event = "room_updated"
                 elif action == "join_room":
-                    result = manager.join_room(client_id, payload.get("code", ""))
+                    result = manager.join_room(client_id, payload.get("code", ""), payload.get("name"))
                     broadcast_event = "room_updated"
                 elif action == "start_game":
                     result = manager.start_game(client_id)
@@ -118,6 +129,10 @@ def create_app() -> FastAPI:
             prev = manager.leave_current_room(client_id)
             if prev and not prev.get("deleted"):
                 await broadcast_room(prev["room"], "room_updated")
+
+    # Keep API and socket routes ahead of the optional Vite build.
+    if (frontend_dir / "index.html").is_file():
+        app.mount("/", StaticFiles(directory=frontend_dir, html=True), name="frontend")
 
     return app
 

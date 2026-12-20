@@ -1,5 +1,8 @@
 import json
+
+import pytest
 from fastapi.testclient import TestClient
+
 from app.constants import get_active_corner_colors
 from app.board_coords import OUTER_TRACK_CELLS, HOME_STRETCH_CELLS, SAFE_TRACK_INDICES, get_track_index
 from app.game_logic import create_initial_game_state, move_token, restart_game_state, roll_dice
@@ -31,16 +34,22 @@ def test_standard_ludo_rules_and_restart():
     assert state["lastEvent"]["type"] == "NO_MOVES"
     assert state["currentTurnIndex"] == 1
 
-    # Roll 6 -> unlock token and get bonus turn
+    # Roll 6 -> automatically unlock one token and get a bonus turn
     state = roll_dice(state, forced_roll=6)
-    state = move_token(state, 0)
-    assert state["players"][1]["tokens"][0] == 0
+    assert state["players"][1]["tokens"] == [0, -1, -1, -1]
+    assert state["phase"] == "ROLL"
+    assert state["lastEvent"]["autoMove"] is True
     assert state["currentTurnIndex"] == 1
     assert state["consecutiveSixes"] == 1
 
-    # 3 consecutive 6s forfeits turn
+    # A second six gives a choice between moving and leaving the yard.
     state = roll_dice(state, forced_roll=6)
+    assert state["phase"] == "MOVE"
+    assert state["validMoves"] == [0, 1, 2, 3]
     state = move_token(state, 0)
+    assert state["players"][1]["tokens"] == [6, -1, -1, -1]
+
+    # 3 consecutive 6s forfeits turn
     state = roll_dice(state, forced_roll=6)
     assert state["lastEvent"]["type"] == "THREE_SIXES"
     assert state["currentTurnIndex"] == 0
@@ -56,10 +65,10 @@ def test_standard_ludo_rules_and_restart():
     assert 28 not in SAFE_TRACK_INDICES
 
     cap_state = roll_dice(cap_state, forced_roll=3)
-    cap_state = move_token(cap_state, 0)
     assert cap_state["players"][0]["tokens"][0] == 28
     assert cap_state["players"][1]["tokens"][0] == -1
     assert cap_state["lastEvent"]["type"] == "CAPTURE"
+    assert cap_state["lastEvent"]["autoMove"] is True
     assert cap_state["currentTurnIndex"] == 0
 
     # Win & restart
@@ -70,8 +79,9 @@ def test_standard_ludo_rules_and_restart():
     win_state["players"][0]["tokens"] = [56, 56, 56, 54]
     win_state["players"][0]["finishedCount"] = 3
     win_state = roll_dice(win_state, forced_roll=2)
-    win_state = move_token(win_state, 3)
     assert win_state["phase"] == "GAME_OVER"
+    assert win_state["lastEvent"]["type"] == "WIN"
+    assert win_state["lastEvent"]["autoMove"] is True
     assert win_state["winnerColor"] == "red"
 
     restarted = restart_game_state(win_state)
@@ -80,12 +90,76 @@ def test_standard_ludo_rules_and_restart():
     assert restarted["players"][1]["tokens"] == [-1, -1, -1, -1]
 
 
+@pytest.mark.parametrize(("tokens", "roll", "expected", "index"), [
+    ([-1, 10, -1, -1], 3, [-1, 13, -1, -1], 1),
+    ([-1, 10, 10, -1], 3, [-1, 13, 10, -1], 1),
+    ([55, 56, 10, -1], 3, [55, 56, 13, -1], 2),
+    ([55, -1, 56, -1], 6, [55, 0, 56, -1], 1),
+    ([10, 10, 10, 10], 6, [16, 10, 10, 10], 0),
+    ([54, 54, 56, 56], 2, [56, 54, 56, 56], 0),
+])
+def test_auto_move_uses_only_legal_starting_squares(tokens, roll, expected, index):
+    state = create_initial_game_state([{"id": "a", "name": "A"}, {"id": "b", "name": "B"}])
+    state["players"][0]["tokens"] = tokens.copy()
+    state["players"][0]["finishedCount"] = tokens.count(56)
+
+    result = roll_dice(state, forced_roll=roll)
+
+    assert state["players"][0]["tokens"] == tokens
+    assert result["players"][0]["tokens"] == expected
+    assert result["players"][0]["finishedCount"] == expected.count(56)
+    assert result["lastEvent"]["autoMove"] is True
+    assert result["lastEvent"]["tokenIndex"] == index
+    assert result["phase"] == "ROLL"
+    assert result["validMoves"] == []
+    assert result["currentTurnIndex"] == (0 if roll == 6 or expected[index] == 56 else 1)
+
+
+def test_roll_waits_for_choice_between_distinct_squares():
+    state = create_initial_game_state([{"id": "a", "name": "A"}, {"id": "b", "name": "B"}])
+    state["players"][0]["tokens"] = [4, 4, 9, -1]
+    rolled = roll_dice(state, forced_roll=3)
+    assert rolled["phase"] == "MOVE"
+    assert rolled["validMoves"] == [0, 1, 2]
+    assert rolled["players"][0]["tokens"] == [4, 4, 9, -1]
+    assert move_token(rolled, 2)["players"][0]["tokens"] == [4, 4, 12, -1]
+
+
 def _ws_cmd(ws, action: str, payload: dict | None = None, req_id: str = "1") -> dict:
     ws.send_text(json.dumps({"action": action, "payload": payload or {}, "requestId": req_id}))
     while True:
         msg = json.loads(ws.receive_text())
         if msg.get("type") == "ack" and msg.get("requestId") == req_id:
             return msg
+
+
+def test_roll_broadcasts_automatic_move_to_both_players(monkeypatch):
+    rolls = iter([6, 3])
+    monkeypatch.setattr("app.game_logic.random.randint", lambda low, high: next(rolls))
+    with (
+        TestClient(create_app()) as client,
+        client.websocket_connect("/ws/host") as host,
+        client.websocket_connect("/ws/guest") as guest,
+    ):
+        code = _ws_cmd(host, "create_room")["room"]["code"]
+        assert _ws_cmd(guest, "join_room", {"code": code})["ok"]
+        assert _ws_cmd(host, "start_game")["ok"]
+
+        for progress, next_player in [(0, 0), (3, 1)]:
+            result = _ws_cmd(host, "roll_dice")
+            state = result["room"]["gameState"]
+            assert state["phase"] == "ROLL"
+            assert state["players"][0]["tokens"] == [progress, -1, -1, -1]
+            assert state["currentTurnIndex"] == next_player
+            for socket in (host, guest):
+                message = socket.receive_json()
+                while message["type"] in ("room_updated", "game_started"):
+                    message = socket.receive_json()
+                assert message["type"] == "game_state"
+                assert message["room"]["gameState"] == state
+
+            # A follow-up click must never apply the same roll a second time.
+            assert not _ws_cmd(host, "move_token", {"tokenIndex": 0})["ok"]
 
 
 def test_fastapi_websocket_multiplayer_lifecycle():

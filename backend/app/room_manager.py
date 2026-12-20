@@ -18,11 +18,21 @@ def generate_room_code(existing_rooms: dict) -> str:
     raise RuntimeError("Failed to generate unique room code")
 
 
-def _next_default_player_name(players: list[dict]) -> str:
-    used = {p["name"] for p in players}
+def _player_name(players: list[dict], requested: str | None) -> str:
+    """Keep display names distinct, including guests with the same saved name."""
+    used = {p["name"].casefold() for p in players}
+    if isinstance(requested, str):
+        name = " ".join(requested.split())[:16].strip()
+        if name and name.isprintable():
+            if name.casefold() not in used:
+                return name
+            for suffix in range(2, 5):
+                candidate = f"{name[:14]} {suffix}"
+                if candidate.casefold() not in used:
+                    return candidate
     for num in range(1, 5):
         candidate = f"Player {num}"
-        if candidate not in used:
+        if candidate.casefold() not in used:
             return candidate
     return f"Player {len(players) + 1}"
 
@@ -46,7 +56,7 @@ class RoomManager:
         room = self.rooms.get(code.strip().upper())
         return self.serialize_room(room) if room else None
 
-    def create_room(self, client_id: str, max_players: int = 4) -> dict:
+    def create_room(self, client_id: str, max_players: int = 4, name: str | None = None) -> dict:
         self.leave_current_room(client_id)
         try:
             parsed_max = int(max_players) if max_players is not None else 4
@@ -56,7 +66,7 @@ class RoomManager:
         code = generate_room_code(self.rooms)
         host_player = {
             "id": client_id,
-            "name": "Player 1",
+            "name": _player_name([], name),
             "isHost": True,
             "isAI": False,
             "disconnected": False,
@@ -73,7 +83,7 @@ class RoomManager:
         self.client_to_room[client_id] = code
         return {"ok": True, "room": self.serialize_room(room)}
 
-    def join_room(self, client_id: str, raw_code: str) -> dict:
+    def join_room(self, client_id: str, raw_code: str, name: str | None = None) -> dict:
         code = raw_code.strip().upper() if isinstance(raw_code, str) else ""
         if len(code) < 4:
             return {"ok": False, "error": "Please enter a valid room code."}
@@ -95,7 +105,7 @@ class RoomManager:
 
         player = {
             "id": client_id,
-            "name": _next_default_player_name(room["players"]),
+            "name": _player_name(room["players"], name),
             "isHost": False,
             "isAI": False,
             "disconnected": False,

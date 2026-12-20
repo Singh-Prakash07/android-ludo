@@ -1,17 +1,25 @@
-import React from 'react';
-import GameScreen from './components/GameScreen.jsx';
-import HomeScreen from './components/HomeScreen.jsx';
-import LobbyScreen from './components/LobbyScreen.jsx';
+import GameScreen from './components/game/GameScreen.jsx';
+import HomeScreen from './components/home/HomeScreen.jsx';
+import LobbyScreen from './components/lobby/LobbyScreen.jsx';
 import { GameProvider, useGame } from './context/GameContext.jsx';
+import { playSound } from './services/sounds.js';
+import './App.css';
+
+const screens = { home: HomeScreen, lobby: LobbyScreen, game: GameScreen };
 
 function AppRouter() {
-  const { screen } = useGame();
+  const { screen, preferences } = useGame();
+  const Screen = screens[screen];
+
+  function handleClick(event) {
+    if (preferences.sound && event.target.closest('button:not([data-silent])')) {
+      playSound('tap');
+    }
+  }
 
   return (
-    <main className="app-shell">
-      {screen === 'home' ? <HomeScreen /> : null}
-      {screen === 'lobby' ? <LobbyScreen /> : null}
-      {screen === 'game' ? <GameScreen /> : null}
+    <main className={`app-shell ${screen}-shell`} onClickCapture={handleClick}>
+      <Screen />
     </main>
   );
 }

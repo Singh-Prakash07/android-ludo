@@ -1,0 +1,32 @@
+.trophy { margin: auto; color: var(--gold); }
+.rankings { margin: 0; padding: 0; display: grid; gap: 8px; }
+.rankings li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  background: #0c155e99;
+  border-radius: 14px;
+}
+.rankings b {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  text-shadow: 0 1px 2px black;
+  flex: none;
+}
+.rankings span { overflow-wrap: anywhere; }
+.rankings small { margin-left: auto; flex: none; }
+.confetti {
+  position: fixed;
+  top: -18px;
+  width: 9px;
+  height: 15px;
+  pointer-events: none;
+  animation: confetti-fall linear 2;
+}
+@keyframes confetti-fall {
+  to { transform: translateY(110vh) rotate(520deg); opacity: .4; }
+}

@@ -1,91 +1,67 @@
 export function getDefaultBackendUrl() {
-  if (import.meta.env?.VITE_BACKEND_URL) {
-    return import.meta.env.VITE_BACKEND_URL;
+  return import.meta.env?.VITE_BACKEND_URL || window.location.origin;
+}
+
+export function socketUrl(address, clientId) {
+  const base = address.trim().replace(/\/+$/, '');
+  const url = new URL(/^[a-z]+:\/\//i.test(base) ? base : `http://${base}`);
+  if (!['http:', 'https:', 'ws:', 'wss:'].includes(url.protocol) || url.search || url.hash) {
+    throw new Error('Enter the server address without a query or fragment.');
   }
-  const protocol =
-    typeof window !== 'undefined' && window.location.protocol === 'https:' ? 'https:' : 'http:';
-  const hostname = typeof window !== 'undefined' ? window.location.hostname : 'localhost';
-  return `${protocol}//${hostname}:8000`;
+  url.protocol = url.protocol.replace('http', 'ws');
+  url.pathname = `${url.pathname.replace(/\/$/, '')}/ws/${clientId}`;
+  return url.href;
 }
 
 function generateClientId() {
-  if (typeof crypto !== 'undefined' && crypto.randomUUID) {
-    return crypto.randomUUID();
-  }
-  return `client-${Math.random().toString(36).slice(2, 10)}`;
+  return globalThis.crypto?.randomUUID?.() || `client-${Math.random().toString(36).slice(2)}`;
 }
 
+const TIMEOUT = 6000;
+
+// Each browser tab owns one socket. Acks finish requests, broadcasts update every player.
 class WsMultiplayerClient {
-  constructor() {
-    this.ws = null;
-    this.clientId = generateClientId();
-    this.backendUrl = getDefaultBackendUrl();
-    this.pending = new Map();
-    this.listeners = new Map();
-    this.reqCounter = 0;
-  }
+  clientId = generateClientId();
+  ws = null;
+  pending = new Map();
+  reqCounter = 0;
 
-  connect(backendUrl = this.backendUrl) {
-    let cleanUrl = (backendUrl || '').trim().replace(/\/+$/, '');
-    if (!cleanUrl) {
-      return Promise.reject(new Error('Please enter a valid FastAPI server URL.'));
-    }
-    if (!/^(https?|wss?):\/\//i.test(cleanUrl)) {
-      cleanUrl = `http://${cleanUrl}`;
-    }
-    if (this.ws && this.ws.readyState === WebSocket.OPEN && this.backendUrl === cleanUrl) {
-      return Promise.resolve(this.clientId);
-    }
-
+  connect(address, onRoom, onDisconnect) {
+    const url = socketUrl(address, this.clientId);
     this.disconnect();
-    this.backendUrl = cleanUrl;
-    const wsProtocolUrl = cleanUrl.replace(/^http/i, 'ws') + `/ws/${this.clientId}`;
 
     return new Promise((resolve, reject) => {
-      const ws = new WebSocket(wsProtocolUrl);
+      const ws = new WebSocket(url);
+      this.ws = ws;
       const timer = setTimeout(() => {
-        ws.onclose = null;
-        ws.close();
-        reject(new Error(`Connection timed out (${cleanUrl}). Is the FastAPI server running?`));
-      }, 6000);
+        reject(new Error('Connection timed out. Check the multiplayer server in Settings.'));
+        this.disconnect();
+      }, TIMEOUT);
 
       ws.onopen = () => {
         clearTimeout(timer);
-        this.ws = ws;
-        resolve(this.clientId);
+        resolve();
       };
 
-      ws.onerror = () => {
-        clearTimeout(timer);
-        ws.onclose = null;
-        reject(new Error(`Cannot connect to FastAPI server at ${cleanUrl}.`));
-      };
-
-      ws.onmessage = (event) => {
-        try {
-          const msg = JSON.parse(event.data);
-          if (msg.type === 'ack' && msg.requestId) {
-            const pendingEntry = this.pending.get(msg.requestId);
-            if (pendingEntry) {
-              this.pending.delete(msg.requestId);
-              clearTimeout(pendingEntry.timeout);
-              if (msg.ok) pendingEntry.resolve(msg);
-              else pendingEntry.reject(new Error(msg.error || 'Request failed.'));
-            }
-            return;
-          }
-          const handlers = this.listeners.get(msg.type);
-          if (handlers) {
-            handlers.forEach((fn) => fn(msg.room));
-          }
-        } catch {
-          // ignore malformed messages
+      ws.onmessage = ({ data }) => {
+        const message = JSON.parse(data);
+        if (message.type === 'ack') {
+          const request = this.pending.get(message.requestId);
+          if (!request) return;
+          clearTimeout(request.timeout);
+          this.pending.delete(message.requestId);
+          if (message.ok) request.resolve(message);
+          else request.reject(new Error(message.error || 'Request failed.'));
+        } else if (message.room) {
+          onRoom(message.room);
         }
       };
 
       ws.onclose = () => {
-        const handlers = this.listeners.get('disconnect');
-        if (handlers) handlers.forEach((fn) => fn());
+        clearTimeout(timer);
+        reject(new Error('Could not connect. Check the multiplayer server in Settings.'));
+        this.disconnect();
+        onDisconnect();
       };
     });
   }
@@ -93,72 +69,32 @@ class WsMultiplayerClient {
   disconnect() {
     if (this.ws) {
       this.ws.onclose = null;
+      this.ws.onmessage = null;
       this.ws.close();
       this.ws = null;
     }
-    for (const [, entry] of this.pending) {
+    for (const entry of this.pending.values()) {
       clearTimeout(entry.timeout);
-      entry.reject(new Error('Disconnected from server.'));
+      entry.reject(new Error('Lost connection to the room.'));
     }
     this.pending.clear();
   }
 
   sendAction(action, payload = {}) {
     return new Promise((resolve, reject) => {
-      if (!this.ws || this.ws.readyState !== WebSocket.OPEN) {
-        reject(new Error('Not connected to FastAPI server.'));
+      if (this.ws?.readyState !== WebSocket.OPEN) {
+        reject(new Error('Lost connection to the room.'));
         return;
       }
-      this.reqCounter += 1;
-      const requestId = `req-${this.reqCounter}`;
+      const requestId = `req-${++this.reqCounter}`;
       const timeout = setTimeout(() => {
         this.pending.delete(requestId);
         reject(new Error('Server timed out.'));
-      }, 6000);
+      }, TIMEOUT);
 
       this.pending.set(requestId, { resolve, reject, timeout });
       this.ws.send(JSON.stringify({ action, payload, requestId }));
     });
-  }
-
-  createRoom(maxPlayers = 4) {
-    return this.sendAction('create_room', { maxPlayers });
-  }
-
-  joinRoom(code) {
-    return this.sendAction('join_room', { code });
-  }
-
-  startGame() {
-    return this.sendAction('start_game', {});
-  }
-
-  rollDice() {
-    return this.sendAction('roll_dice', {});
-  }
-
-  moveToken(tokenIndex) {
-    return this.sendAction('move_token', { tokenIndex });
-  }
-
-  restartGame() {
-    return this.sendAction('restart_game', {});
-  }
-
-  leaveRoom() {
-    if (this.ws && this.ws.readyState === WebSocket.OPEN) {
-      this.ws.send(JSON.stringify({ action: 'leave_room', payload: {}, requestId: 'leave' }));
-    }
-  }
-
-  on(eventType, handler) {
-    if (!this.listeners.has(eventType)) {
-      this.listeners.set(eventType, new Set());
-    }
-    this.listeners.get(eventType).add(handler);
-    return () => {
-      this.listeners.get(eventType)?.delete(handler);
-    };
   }
 }
 

@@ -1,0 +1,25 @@
+.app-shell {
+  position: relative;
+  isolation: isolate;
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+}
+.app-shell::before, .app-shell::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+.app-shell::before {
+  background: #071462 url('./assets/palace.webp') center / 100% 100% no-repeat;
+}
+.app-shell:not(.home-shell)::after {
+  background: #06114c85;
+  backdrop-filter: blur(4px);
+}
+@media (orientation: portrait) {
+  .app-shell::before { background-image: url('./assets/palace-mobile.webp'); }
+}

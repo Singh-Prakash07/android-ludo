@@ -181,7 +181,7 @@ def roll_dice(state: dict, forced_roll: int | None = None) -> dict:
             },
         }
 
-    return {
+    rolled = {
         **state,
         "players": players,
         "diceValue": dice_value,
@@ -196,6 +196,13 @@ def roll_dice(state: dict, forced_roll: int | None = None) -> dict:
             "validMoves": valid_moves,
         },
     }
+
+    # Tokens on the same square (including the yard) are interchangeable.
+    if len({current_player["tokens"][i] for i in valid_moves}) == 1:
+        moved = move_token(rolled, valid_moves[0])
+        moved["lastEvent"]["autoMove"] = True
+        return moved
+    return rolled
 
 
 def move_token(state: dict, token_index: int) -> dict:

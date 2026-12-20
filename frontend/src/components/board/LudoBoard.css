@@ -1,0 +1,77 @@
+.board-frame {
+  width: 100%;
+  aspect-ratio: 1;
+  padding: 5px;
+  background: var(--navy) padding-box, var(--rim) border-box;
+  border: 5px solid transparent;
+  border-radius: 20px;
+  box-shadow: var(--depth);
+}
+.board-wrap {
+  width: 100%;
+  position: relative;
+  background: #fffdf6;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.board-wrap > svg { width: 100%; }
+.token-node {
+  position: absolute;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.token-node.hopping { z-index: 1; }
+.token-node:has(:enabled) { z-index: 2; }
+.token-btn {
+  width: 100%;
+  height: 100%;
+  display: block;
+  position: relative;
+  border-radius: 50%;
+}
+.token-btn:enabled { pointer-events: auto; }
+.token-btn:enabled::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100%, 26px);
+  height: max(100%, 26px);
+  transform: translate(-50%, -50%);
+}
+.token-btn:enabled::after {
+  content: '';
+  position: absolute;
+  inset: -12%;
+  border-radius: 50%;
+  border: 3px solid #fff;
+  box-shadow: 0 0 0 2px var(--dark), 0 0 12px 6px #ffe733;
+  animation: pulse 850ms ease-in-out infinite alternate;
+}
+.token-btn:focus-visible { outline-color: var(--navy); }
+.pawn {
+  position: absolute;
+  inset: 4% 6% 0;
+  filter: drop-shadow(0 1.5px 1px #08103388);
+}
+.pawn::before, .pawn::after {
+  content: '';
+  position: absolute;
+  border: 1px solid var(--dark);
+  box-shadow: inset 0 -2px 1px #0002, inset 0 1px 1px #fff8;
+}
+.pawn::before {
+  inset: 37% 2% 0;
+  border-radius: 60% 60% 40% 40% / 90% 90% 30% 30%;
+  background: linear-gradient(95deg, var(--color), var(--light) 25%, var(--color) 55%, var(--dark));
+}
+.pawn::after {
+  inset: -16% 10% auto;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle at 31% 21%, white 3%, var(--light) 13%, var(--color) 42%, var(--dark) 82%);
+}
+.hopping .pawn { animation: hop 120ms ease-in-out var(--steps); }
+@keyframes pulse { to { transform: scale(1.12); opacity: .68; } }
+@keyframes hop { 50% { transform: translateY(-35%) scale(1.13); } }
