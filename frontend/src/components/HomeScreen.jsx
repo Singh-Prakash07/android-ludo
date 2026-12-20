@@ -8,23 +8,14 @@ export default function HomeScreen() {
     setBackendUrl,
     loading,
     error,
-    clearError,
     startComputerGame,
     createFriendRoom,
-    joinFriendRoom,
   } = useGame();
 
   const [computerPlayers, setComputerPlayers] = useState(4);
-  const [joinCode, setJoinCode] = useState('');
   const [showServerConfig, setShowServerConfig] = useState(false);
 
   const activeCorners = getActiveCornerColors(computerPlayers);
-
-  const handleJoinSubmit = (e) => {
-    e.preventDefault();
-    clearError();
-    joinFriendRoom(joinCode);
-  };
 
   return (
     <div className="page-container">
@@ -95,7 +86,8 @@ export default function HomeScreen() {
           <span className="pill-badge live">FASTAPI LIVE</span>
         </div>
         <p className="card-desc">
-          Create a friend room or join with a code. Host starts whenever 2–4 players are ready.
+          Create a private room, then share its invite link. Friends join immediately from the link—no
+          room code or password to enter. The host can start when 2–4 players have joined.
         </p>
 
         <button
@@ -106,26 +98,6 @@ export default function HomeScreen() {
         >
           {loading ? 'Connecting...' : 'Create Friend Room'}
         </button>
-
-        <div className="divider-row">OR JOIN WITH CODE</div>
-
-        <form onSubmit={handleJoinSubmit} className="join-row">
-          <input
-            type="text"
-            value={joinCode}
-            onChange={(e) => {
-              clearError();
-              setJoinCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''));
-            }}
-            placeholder="ROOM CODE"
-            maxLength={8}
-            className="code-input"
-            aria-label="Room Code"
-          />
-          <button type="submit" disabled={loading} className="btn-submit">
-            Submit
-          </button>
-        </form>
       </section>
 
       <button

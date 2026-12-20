@@ -31,6 +31,7 @@ export function GameProvider({ children }) {
 
   const aiTimerRef = useRef(null);
   const pendingActionRef = useRef(false);
+  const inviteAttemptedRef = useRef(false);
 
   const clearAiTimer = useCallback(() => {
     if (aiTimerRef.current) {
@@ -162,12 +163,27 @@ export function GameProvider({ children }) {
       setGameState(res.room.gameState || null);
       setIsAnimating(false);
       setScreen(res.room.gameState ? 'game' : 'lobby');
+      return true;
     } catch (err) {
       setError(err.message);
+      return false;
     } finally {
       setLoading(false);
     }
   }, [backendUrl, clearAiTimer]);
+
+  useEffect(() => {
+    if (inviteAttemptedRef.current) return;
+    const url = new URL(window.location.href);
+    const code = url.searchParams.get('room');
+    if (!code) return;
+    inviteAttemptedRef.current = true;
+    joinFriendRoom(code).then((joined) => {
+      if (!joined) return;
+      url.searchParams.delete('room');
+      window.history.replaceState(null, '', url.toString());
+    });
+  }, [joinFriendRoom]);
 
   const startFriendGame = useCallback(async () => {
     if (pendingActionRef.current) return;

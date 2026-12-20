@@ -166,3 +166,28 @@ def test_fastapi_websocket_multiplayer_lifecycle():
         solo_restart = _ws_cmd(ws_g2, "restart_game", {}, "solo1")
         assert solo_restart["ok"] is False
         assert "2 connected players" in solo_restart["error"].lower()
+
+
+def test_room_rejects_a_fifth_player_before_the_game_starts():
+    """Invite URLs join through join_room; the server must still enforce the four-player cap."""
+    app = create_app()
+    client = TestClient(app)
+
+    with (
+        client.websocket_connect("/ws/host-capacity") as host,
+        client.websocket_connect("/ws/player-2") as player_2,
+        client.websocket_connect("/ws/player-3") as player_3,
+        client.websocket_connect("/ws/player-4") as player_4,
+        client.websocket_connect("/ws/player-5") as player_5,
+    ):
+        created = _ws_cmd(host, "create_room", {"maxPlayers": 4}, "create-capacity")
+        assert created["ok"] is True
+        room_code = created["room"]["code"]
+
+        for index, socket in enumerate((player_2, player_3, player_4), start=2):
+            joined = _ws_cmd(socket, "join_room", {"code": room_code}, f"join-{index}")
+            assert joined["ok"] is True
+
+        full_room = _ws_cmd(player_5, "join_room", {"code": room_code}, "join-5")
+        assert full_room["ok"] is False
+        assert "full" in full_room["error"].lower()

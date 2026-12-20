@@ -4,7 +4,7 @@ import { COLOR_THEME, getActiveCornerColors } from '../engine/constants.js';
 
 export default function LobbyScreen() {
   const { room, clientId, isHost, error, startFriendGame, exitSession } = useGame();
-  const [copied, setCopied] = useState(false);
+  const [inviteStatus, setInviteStatus] = useState('');
 
   if (!room) return null;
 
@@ -12,14 +12,41 @@ export default function LobbyScreen() {
   const canStart = isHost && playerCount > 1;
   const previewColors = playerCount >= 2 ? getActiveCornerColors(playerCount) : ['red'];
 
-  const handleCopy = async () => {
+  const getInviteUrl = () => {
+    const invite = new URL(window.location.href);
+    invite.searchParams.set('room', room.code);
+    return invite.toString();
+  };
+
+  const handleInvite = async () => {
+    const inviteUrl = getInviteUrl();
+    const shareData = {
+      title: 'Join my Ludo Arena room',
+      text: 'Tap this link to join my Ludo Arena game.',
+      url: inviteUrl,
+    };
+
     try {
-      await navigator.clipboard.writeText(room.code);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
+      if (navigator.share) {
+        await navigator.share(shareData);
+        setInviteStatus('Invite shared!');
+      } else if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(inviteUrl);
+        setInviteStatus('Invite link copied!');
+      } else {
+        setInviteStatus('Copy this link: ' + inviteUrl);
+      }
     } catch {
-      // Clipboard blocked on insecure origin
+      // Sharing can be cancelled by the user. Fall back to copying when possible.
+      try {
+        await navigator.clipboard?.writeText(inviteUrl);
+        setInviteStatus('Invite link copied!');
+      } catch {
+        setInviteStatus('Unable to share the invite link.');
+      }
     }
+
+    window.setTimeout(() => setInviteStatus(''), 2800);
   };
 
   return (
@@ -34,15 +61,16 @@ export default function LobbyScreen() {
 
       <div className="room-code-hero">
         <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: 1.5, color: '#9CA3AF' }}>
-          ROOM CODE
+          PRIVATE ROOM
         </div>
-        <div className="room-code-value">{room.code}</div>
+        <div className="room-code-value">Ready to invite</div>
         <div style={{ fontSize: 13, color: '#D1D5DB' }}>
-          Share this code with friends to join immediately
+          Friends join immediately from your link. No code or password required.
         </div>
-        <button type="button" className="copy-btn" onClick={handleCopy}>
-          {copied ? 'Copied!' : 'Copy Room Code'}
+        <button type="button" className="copy-btn" onClick={handleInvite}>
+          Share Invite Link
         </button>
+        {inviteStatus ? <div style={{ fontSize: 12, color: '#D1D5DB', marginTop: 8 }}>{inviteStatus}</div> : null}
       </div>
 
       {error ? <div className="error-banner">{error}</div> : null}
