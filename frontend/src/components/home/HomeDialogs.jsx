@@ -1,21 +1,21 @@
 import { useState } from 'react';
 import { useGame } from '../../context/GameContext.jsx';
-import { COLOR_THEME, getActiveCornerColors } from '../../engine/constants.js';
+import { COLOR_THEME } from '../shared/colors.js';
 import Modal from '../shared/Modal.jsx';
 import './HomeDialogs.css';
 
 function LocalSetup({ mode }) {
   const [count, setCount] = useState(4);
-  const { startLocalGame } = useGame();
+  const { startLocalGame, board, loading, error } = useGame();
   return (
     <>
       <p>{mode === 'computer' ? 'Choose the total number of players.' : 'Take turns on this device.'}</p>
       <div className="player-count" role="group" aria-label="Number of players">
         {[2, 3, 4].map((size) => (
-          <button key={size} onClick={() => setCount(size)} aria-pressed={count === size}>
+          <button key={size} disabled={loading} onClick={() => setCount(size)} aria-pressed={count === size}>
             <b>{size}</b> Players
             <span className="corner-colors">
-              {getActiveCornerColors(size).map((color) => (
+              {board?.colorsByCount[size].map((color) => (
                 <span key={color} style={{ backgroundColor: COLOR_THEME[color].primary }} />
               ))}
             </span>
@@ -23,7 +23,10 @@ function LocalSetup({ mode }) {
         ))}
       </div>
       {mode === 'computer' && <p>You vs {count - 1} {count === 2 ? 'bot' : 'bots'}</p>}
-      <button className="action primary" onClick={() => startLocalGame(mode, count)}>Start Game</button>
+      {error && <p className="error-banner" role="alert">{error}</p>}
+      <button className="action primary" disabled={loading} onClick={() => startLocalGame(mode, count)}>
+        {loading ? 'Connecting…' : 'Start Game'}
+      </button>
     </>
   );
 }

@@ -1,12 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
-import { wsClient } from '../services/wsClient.js';
+import { fetchBoard, wsClient } from '../services/wsClient.js';
 
-export function useMultiplayer(backendUrl, playerName) {
+export function useGameSession(backendUrl, playerName) {
   const [room, setRoom] = useState(null);
+  const [board, setBoard] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const busy = useRef(false);
   const inviteAttempted = useRef(false);
+
+  // Preload layout and seat colors for setup. Retry on play if the server was offline.
+  useEffect(() => {
+    const controller = new AbortController();
+    setBoard(null);
+    fetchBoard(backendUrl, controller.signal).then(setBoard).catch(() => {});
+    return () => controller.abort();
+  }, [backendUrl]);
 
   function leaveRoom() {
     wsClient.disconnect();
@@ -19,12 +28,13 @@ export function useMultiplayer(backendUrl, playerName) {
     busy.current = true;
     setLoading(true);
     setError('');
-    const entering = action === 'create_room' || action === 'join_room';
+    const entering = ['create_room', 'join_room', 'start_local_game'].includes(action);
     try {
       if (entering) {
+        if (!board) setBoard(await fetchBoard(backendUrl));
         await wsClient.connect(backendUrl, setRoom, () => {
           setRoom(null);
-          setError('Lost connection to the room.');
+          setError('Lost connection to the game server.');
         });
       }
       const result = await wsClient.sendAction(action, payload);
@@ -39,12 +49,7 @@ export function useMultiplayer(backendUrl, playerName) {
     }
   }
 
-  function joinFriendRoom(rawCode) {
-    const code = rawCode.trim().toUpperCase();
-    if (!/^[A-Z0-9]{6}$/.test(code)) {
-      setError('Enter the six characters from your invite.');
-      return;
-    }
+  function joinFriendRoom(code) {
     return request('join_room', { code, name: playerName });
   }
 
@@ -59,14 +64,16 @@ export function useMultiplayer(backendUrl, playerName) {
   }, []);
 
   return {
+    board,
     room,
     clientId: wsClient.clientId,
     loading,
     error,
     clearError: () => setError(''),
-    createFriendRoom: () => request('create_room', { maxPlayers: 4, name: playerName }),
+    createFriendRoom: () => request('create_room', { name: playerName }),
     joinFriendRoom,
     startFriendGame: () => request('start_game'),
+    startLocalGame: (mode, playerCount) => request('start_local_game', { mode, playerCount, name: playerName }),
     rollDice: () => request('roll_dice'),
     moveToken: (tokenIndex) => request('move_token', { tokenIndex }),
     restartGame: () => request('restart_game'),

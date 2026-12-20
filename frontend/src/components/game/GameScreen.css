@@ -16,6 +16,16 @@
 }
 .game-header h1 { font-size: 1.42rem; text-shadow: 0 3px 0 var(--navy); }
 .game-header .controls { justify-self: end; }
+.token-btn:enabled::after,
+.dice-btn:enabled .dice-face::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  border: 3px solid #fff;
+  box-shadow: 0 0 0 2px var(--dark, #b95615), 0 0 12px 6px #ffe733;
+  animation: pulse 850ms ease-in-out infinite alternate;
+}
+@keyframes pulse { to { transform: scale(1.12); opacity: .68; } }
 .match {
   display: grid;
   width: var(--board);

@@ -1,27 +1,40 @@
-// Short, locally synthesized cues. Audio is initialized by a user gesture.
-const notes = {
-  tap: [660],
-  roll: [320, 490, 380, 620],
-  move: [520, 750],
-  capture: [780, 520, 320],
-  win: [523, 659, 784, 1047],
-};
+import { apiUrl } from './wsClient.js';
 
 let context;
 
-export function playSound(cue) {
+// An invite can open directly in the lobby. Unlock playback on the first
+// button press, even when the button waits for a server cue (dice or token).
+export function unlockAudio() {
   if (!window.AudioContext) return;
-  context ??= new AudioContext();
-  if (context.state === 'suspended') context.resume();
-  notes[cue].forEach((frequency, index) => {
-    const oscillator = context.createOscillator();
-    const volume = context.createGain();
-    const start = context.currentTime + index * (cue === 'win' ? 0.12 : 0.06);
-    oscillator.frequency.value = frequency;
-    volume.gain.setValueAtTime(0.055, start);
-    volume.gain.exponentialRampToValueAtTime(0.0001, start + 0.18);
-    oscillator.connect(volume).connect(context.destination);
-    oscillator.start(start);
-    oscillator.stop(start + 0.19);
-  });
+  try {
+    context ??= new window.AudioContext();
+    if (context.state === 'suspended') context.resume().catch(() => {});
+  } catch {
+    // Some browsers block audio even on a user gesture.
+  }
+}
+
+async function loadClip(url) {
+  const response = await fetch(url, { signal: AbortSignal.timeout(3000) });
+  if (!response.ok) throw new Error('Sound unavailable');
+  return context.decodeAudioData(await response.arrayBuffer());
+}
+
+// Keep one audio context for mobile browsers and cache clips per server.
+export function createSoundPlayer(address) {
+  const clips = new Map();
+  return async function playSound(cue) {
+    if (!context) return;
+    try {
+      if (!clips.has(cue)) clips.set(cue, loadClip(apiUrl(address, `sounds/${cue}.wav`)));
+      const buffer = await clips.get(cue);
+      const source = context.createBufferSource();
+      source.buffer = buffer;
+      source.connect(context.destination);
+      source.start();
+    } catch {
+      // Keep the game playable if audio is blocked and retry a failed clip next time.
+      clips.delete(cue);
+    }
+  };
 }

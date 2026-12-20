@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { CircleHelp, Settings, Volume2, VolumeX } from 'lucide-react';
 import { useGame } from '../../context/GameContext.jsx';
-import { playSound } from '../../services/sounds.js';
+import { unlockAudio } from '../../services/sounds.js';
 import { getDefaultBackendUrl, socketUrl } from '../../services/wsClient.js';
 import Modal from './Modal.jsx';
 import './Controls.css';
@@ -15,7 +15,7 @@ function SettingsForm({ onClose }) {
     event.preventDefault();
     const backendUrl = address.trim();
     try {
-      socketUrl(backendUrl || getDefaultBackendUrl(), 'test');
+      socketUrl(backendUrl || getDefaultBackendUrl());
     } catch {
       setInvalid(true);
       return;
@@ -27,7 +27,7 @@ function SettingsForm({ onClose }) {
   return (
     <form onSubmit={save}>
       <label className="field">
-        Multiplayer server
+        Game server
         <input value={address} onChange={(event) => setAddress(event.target.value)} />
       </label>
       {invalid && <p className="error-banner" role="alert">Enter a valid server address.</p>}
@@ -39,11 +39,14 @@ function SettingsForm({ onClose }) {
 
 export default function Controls({ showSettings = false }) {
   const [panel, setPanel] = useState(null);
-  const { sound, updateSettings } = useGame().preferences;
+  const { preferences: { sound, updateSettings }, playSound } = useGame();
   const close = () => setPanel(null);
 
   function toggleSound() {
-    if (!sound) playSound('move');
+    if (!sound) {
+      unlockAudio();
+      playSound('move');
+    }
     updateSettings({ sound: !sound });
   }
 
@@ -69,7 +72,7 @@ export default function Controls({ showSettings = false }) {
         <Modal title="How to play" onClose={close}>
           <ol className="rules">
             <li>Roll a 6 to bring a piece onto the board.</li>
-            <li>Tap a glowing piece to move clockwise. Star spaces are safe.</li>
+            <li>A single possible move happens automatically. Otherwise, tap a glowing piece. Star spaces are safe.</li>
             <li>Land on a rival to send their piece back to the yard.</li>
             <li>Roll again after a 6, a capture, or reaching home. Three 6s in a row end your turn.</li>
             <li>Roll the exact number to reach the center. Bring all four pieces home first to win.</li>

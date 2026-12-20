@@ -15,6 +15,7 @@
   padding-left: 16px;
 }
 .dice-face {
+  position: relative;
   background: linear-gradient(140deg, white 30%, #dfe7ff);
   border-radius: 22%;
   display: grid;
@@ -25,6 +26,10 @@
   aspect-ratio: 1;
   place-items: center;
   box-shadow: 0 4px 0 #8593c3, 0 5px 3px #07125699, inset 0 0 0 1px white;
+}
+.dice-btn:enabled .dice-face::after {
+  inset: -4px;
+  border-radius: 27%;
 }
 .dice-face span {
   width: 72%;

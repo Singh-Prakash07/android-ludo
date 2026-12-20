@@ -41,13 +41,8 @@
   transform: translate(-50%, -50%);
 }
 .token-btn:enabled::after {
-  content: '';
-  position: absolute;
   inset: -12%;
   border-radius: 50%;
-  border: 3px solid #fff;
-  box-shadow: 0 0 0 2px var(--dark), 0 0 12px 6px #ffe733;
-  animation: pulse 850ms ease-in-out infinite alternate;
 }
 .token-btn:focus-visible { outline-color: var(--navy); }
 .pawn {
@@ -73,5 +68,4 @@
   background: radial-gradient(circle at 31% 21%, white 3%, var(--light) 13%, var(--color) 42%, var(--dark) 82%);
 }
 .hopping .pawn { animation: hop 120ms ease-in-out var(--steps); }
-@keyframes pulse { to { transform: scale(1.12); opacity: .68; } }
 @keyframes hop { 50% { transform: translateY(-35%) scale(1.13); } }

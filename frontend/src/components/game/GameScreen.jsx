@@ -1,10 +1,9 @@
-import { useLayoutEffect, useState } from 'react';
+import { useState } from 'react';
 import { ArrowLeft, Bot, UserRound } from 'lucide-react';
 import { useGame } from '../../context/GameContext.jsx';
-import { COLOR_THEME } from '../../engine/constants.js';
-import { playSound } from '../../services/sounds.js';
+import { COLOR_THEME } from '../shared/colors.js';
 import LudoBoard from '../board/LudoBoard.jsx';
-import { animationDuration, rollEvents } from '../board/turnAnimation.js';
+import { rollEvents } from '../board/turnAnimation.js';
 import Controls from '../shared/Controls.jsx';
 import Modal from '../shared/Modal.jsx';
 import AnimatedDice from './AnimatedDice.jsx';
@@ -26,13 +25,13 @@ function PlayerSeat({ player }) {
     >
       <Icon aria-label={player.color} />
       <span>{you ? 'You' : player.name}</span>
-      <small>{player.disconnected ? 'Offline' : `${player.finishedCount}/4`}</small>
+      <small>{player.disconnected ? 'Offline' : `${player.finishedCount}/${player.tokens.length}`}</small>
     </div>
   );
 }
 
 function turnHint(game, isLocalTurn) {
-  const { lastEvent, phase, currentTurnIndex, players } = game;
+  const { lastEvent, phase, players } = game;
   const actor = players.find((player) => player.color === lastEvent.color);
   if (phase === 'MOVE') return isLocalTurn ? 'Tap a glowing piece' : 'Choosing a piece…';
   if (lastEvent.type === 'NO_MOVES') return `${actor.name} rolled ${lastEvent.diceValue} • No move`;
@@ -40,29 +39,8 @@ function turnHint(game, isLocalTurn) {
   if (lastEvent.type === 'CAPTURE') return 'Capture! Roll again';
   if (lastEvent.bonusTurn) return 'Bonus roll!';
   if (!isLocalTurn) return 'Waiting for a roll…';
-  if (players[currentTurnIndex].tokens.every((token) => token === -1)) return 'Roll a 6 to start';
+  if (game.needsSix) return 'Roll a 6 to start';
   return 'Roll the dice';
-}
-
-function useTurnAnimation() {
-  const { gameState, setIsAnimating, preferences } = useGame();
-  const { lastEvent, turnId } = gameState;
-  useLayoutEffect(() => {
-    const duration = animationDuration(lastEvent);
-    if (preferences.sound && duration) {
-      if (rollEvents.includes(lastEvent.type)) playSound('roll');
-      else if (lastEvent.type === 'CAPTURE') playSound('capture');
-      else playSound(lastEvent.type === 'WIN' ? 'win' : 'move');
-    }
-    if (!duration || matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      setIsAnimating(false);
-      return;
-    }
-    setIsAnimating(true);
-    const timer = setTimeout(() => setIsAnimating(false), duration);
-    return () => clearTimeout(timer);
-    // A player disconnect can update the room without starting another turn.
-  }, [turnId, setIsAnimating]);
 }
 
 export default function GameScreen() {
@@ -72,8 +50,7 @@ export default function GameScreen() {
   const byColor = Object.fromEntries(players.map((player) => [player.color, player]));
   const gameOver = phase === 'GAME_OVER';
   const yourTurn = isLocalTurn && mode !== 'local';
-  const title = room ? `Room ${room.code}` : mode === 'computer' ? 'vs Computer' : 'Pass & Play';
-  useTurnAnimation();
+  const title = mode === 'friends' ? `Room ${room.code}` : mode === 'computer' ? 'vs Computer' : 'Pass & Play';
 
   return (
     <div className="game-page">
@@ -107,7 +84,7 @@ export default function GameScreen() {
       {error && !gameOver && <p className="error-banner" role="alert">{error}</p>}
       {leaving && !gameOver && (
         <Modal title="Leave game?" onClose={() => setLeaving(false)}>
-          <p>{room ? 'You won’t be able to rejoin this match.' : 'Your progress in this match will be lost.'}</p>
+          <p>{mode === 'friends' ? 'You won’t be able to rejoin this match.' : 'Your progress in this match will be lost.'}</p>
           <button className="action primary" onClick={() => setLeaving(false)}>Keep Playing</button>
           <button className="action" onClick={exitSession}>Leave Game</button>
         </Modal>

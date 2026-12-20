@@ -1,14 +1,24 @@
 import asyncio
 import json
 from pathlib import Path
+from uuid import uuid4
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, Response, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
+from .board_coords import BOARD_LAYOUT
 from .room_manager import RoomManager
+from .sounds import SOUNDS
 
 FRONTEND_DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
+
+
+def bot_delay(state: dict) -> float:
+    # Allow the previous dice spin and token animation to finish before the bot acts.
+    if state["lastEvent"].get("capturedTokens"):
+        return 1.65
+    return 1.25 if state["phase"] == "ROLL" else 1.0
 
 
 def create_app(frontend_dir: Path = FRONTEND_DIST) -> FastAPI:
@@ -26,6 +36,9 @@ def create_app(frontend_dir: Path = FRONTEND_DIST) -> FastAPI:
 
     async def broadcast_room(room: dict, event_type: str) -> None:
         message = json.dumps({"type": event_type, "room": room})
+        if room["mode"] != "friends":
+            await connections[room["hostId"]].send_text(message)
+            return
         targets = [
             connections[player["id"]]
             for player in room["players"]
@@ -38,6 +51,20 @@ def create_app(frontend_dir: Path = FRONTEND_DIST) -> FastAPI:
     async def health():
         return {"ok": True, "service": "ludo-fastapi-backend"}
 
+    @app.get("/api/board")
+    async def board():
+        return BOARD_LAYOUT
+
+    @app.get("/api/sounds/{cue}.wav")
+    async def sound(cue: str):
+        if cue not in SOUNDS:
+            raise HTTPException(status_code=404, detail="Unknown sound.")
+        return Response(
+            content=SOUNDS[cue],
+            media_type="audio/wav",
+            headers={"Cache-Control": "public, max-age=86400"},
+        )
+
     @app.get("/api/rooms/{code}")
     async def get_room(code: str):
         room = manager.get_room(code)
@@ -45,8 +72,15 @@ def create_app(frontend_dir: Path = FRONTEND_DIST) -> FastAPI:
             return {"ok": False, "error": f'Room "{code.strip().upper()}" not found.'}
         return {"ok": True, "room": room}
 
+    @app.websocket("/ws")
+    async def connect(websocket: WebSocket):
+        await serve_socket(websocket, uuid4().hex, announce=True)
+
     @app.websocket("/ws/{client_id}")
-    async def websocket_endpoint(websocket: WebSocket, client_id: str):
+    async def connect_legacy(websocket: WebSocket, client_id: str):
+        await serve_socket(websocket, client_id, announce=False)
+
+    async def serve_socket(websocket: WebSocket, client_id: str, announce: bool):
         await websocket.accept()
         if client_id in connections:
             await websocket.close(code=1008, reason="Player already connected")
@@ -54,8 +88,20 @@ def create_app(frontend_dir: Path = FRONTEND_DIST) -> FastAPI:
         connections[client_id] = websocket
 
         try:
+            if announce:
+                await websocket.send_json({"type": "connected", "clientId": client_id})
             while True:
-                raw = await websocket.receive_text()
+                # A private match has one socket. Waiting here lets leave/restart
+                # interrupt the bot without a background task surviving the match.
+                bot = manager.bot_turn(client_id)
+                if bot:
+                    try:
+                        raw = await asyncio.wait_for(websocket.receive_text(), timeout=bot_delay(bot))
+                    except asyncio.TimeoutError:
+                        await broadcast_room(manager.advance_bot(client_id), "game_state")
+                        continue
+                else:
+                    raw = await websocket.receive_text()
                 try:
                     data = json.loads(raw)
                 except json.JSONDecodeError:
@@ -88,6 +134,11 @@ def create_app(frontend_dir: Path = FRONTEND_DIST) -> FastAPI:
                 elif action == "start_game":
                     result = manager.start_game(client_id)
                     broadcast_event = "game_started"
+                elif action == "start_local_game":
+                    result = manager.start_local_game(
+                        client_id, payload.get("mode"), payload.get("playerCount"), payload.get("name")
+                    )
+                    # The only participant gets the initial state in the acknowledgement.
                 elif action == "roll_dice":
                     result = manager.handle_roll_dice(client_id)
                     broadcast_event = "game_state"

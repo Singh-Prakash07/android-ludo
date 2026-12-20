@@ -1,12 +1,5 @@
 import { memo } from 'react';
-import {
-  HOME_STRETCH_CELLS,
-  OUTER_TRACK_CELLS,
-  STAR_TRACK_INDICES,
-  START_TRACK_INDICES,
-  YARD_BASE_COORDS,
-} from '../../engine/boardCoords.js';
-import { COLOR_THEME, PLAYER_COLORS } from '../../engine/constants.js';
+import { COLOR_THEME } from '../shared/colors.js';
 
 const corners = [
   { color: 'red', x: 0, y: 0, arrow: 'M.25 7.2 L.8 7.5 .25 7.8Z', goal: 'M6 6V9L7.5 7.5Z' },
@@ -14,8 +7,6 @@ const corners = [
   { color: 'yellow', x: 9, y: 9, arrow: 'M14.75 7.2 L14.2 7.5 14.75 7.8Z', goal: 'M9 6V9L7.5 7.5Z' },
   { color: 'blue', x: 0, y: 9, arrow: 'M7.2 14.75 L7.5 14.2 7.8 14.75Z', goal: 'M6 9H9L7.5 7.5Z' },
 ];
-
-const starts = new Map(PLAYER_COLORS.map((color) => [START_TRACK_INDICES[color], color]));
 
 function Star({ x, y, white }) {
   return (
@@ -30,7 +21,7 @@ function Star({ x, y, white }) {
   );
 }
 
-function Yard({ x, y, color, active, turn }) {
+function Yard({ x, y, color, active, turn, yard }) {
   const theme = COLOR_THEME[color];
   return (
     <g opacity={active ? 1 : 0.45}>
@@ -49,7 +40,7 @@ function Yard({ x, y, color, active, turn }) {
       <rect x={x + .83} y={y + .91} width="4.34" height="4.34" rx=".6" fill={theme.dark} />
       <rect x={x + .83} y={y + .78} width="4.34" height="4.34" rx=".6" fill="#fffdf6"
         stroke={theme.dark} strokeWidth=".05" />
-      {YARD_BASE_COORDS[color].map(({ x, y }, index) => (
+      {yard.map(([x, y], index) => (
         <circle key={index} cx={x} cy={y} r=".69" fill={theme.primary} fillOpacity=".22"
           stroke={theme.primary} strokeWidth=".08" />
       ))}
@@ -57,16 +48,16 @@ function Yard({ x, y, color, active, turn }) {
   );
 }
 
-function BoardTiles({ activeColors, turnColor }) {
+function BoardTiles({ board, activeColors, turnColor }) {
   return (
-    <svg viewBox="0 0 15 15" aria-hidden="true">
-      {OUTER_TRACK_CELLS.map(([row, col], index) => {
-        const color = starts.get(index);
+    <svg viewBox={`0 0 ${board.gridSize} ${board.gridSize}`} aria-hidden="true">
+      {board.track.map(([row, col], index) => {
+        const color = board.starts[index];
         return (
           <g key={index}>
             <rect x={col} y={row} width="1" height="1" stroke="#8994b8" strokeWidth=".035"
               fill={color ? COLOR_THEME[color].primary : '#fffdf6'} />
-            {(color || STAR_TRACK_INDICES.has(index)) && <Star x={col + .5} y={row + .5} white={color} />}
+            {(color || board.stars.includes(index)) && <Star x={col + .5} y={row + .5} white={color} />}
           </g>
         );
       })}
@@ -74,12 +65,12 @@ function BoardTiles({ activeColors, turnColor }) {
       {corners.map(({ color, x, y, arrow, goal }) => (
         <g key={color}>
           <path d={arrow} fill={COLOR_THEME[color].primary} />
-          {HOME_STRETCH_CELLS[color].map(([row, col]) => (
+          {board.homeStretch[color].map(([row, col]) => (
             <rect key={`${row}-${col}`} x={col} y={row} width="1" height="1"
               fill={COLOR_THEME[color].primary} stroke="#fff" strokeWidth=".045" />
           ))}
           <path d={goal} fill={COLOR_THEME[color].primary} stroke="#fff" strokeWidth=".05" />
-          <Yard x={x} y={y} color={color} active={activeColors.includes(color)} turn={turnColor === color} />
+          <Yard yard={board.yards[color]} x={x} y={y} color={color} active={activeColors.includes(color)} turn={turnColor === color} />
         </g>
       ))}
       <circle cx="7.5" cy="7.5" r=".45" fill="#fff" />

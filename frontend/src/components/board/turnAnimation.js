@@ -1,4 +1,3 @@
-import { getStepPathCoords, getTokenCoord } from '../../engine/boardCoords.js';
 import { position } from './tokenLayout.js';
 
 const STEP_MS = 120;
@@ -8,19 +7,16 @@ export const rollEvents = ['ROLL', 'NO_MOVES', 'THREE_SIXES'];
 
 export function animationDuration(event) {
   if (rollEvents.includes(event.type)) return ROLL_MS;
-  if (event.tokenIndex == null) return 0;
-  const hops = event.toProgress - event.fromProgress;
-  return hops * STEP_MS + (event.capturedTokens?.length ? CAPTURE_MS : 0);
+  if (!event.path) return 0;
+  return (event.path.length - 1) * STEP_MS + (event.capturedTokens?.length ? CAPTURE_MS : 0);
 }
 
-export function animateToken(node, { color, tokenIndex, target }, event) {
-  const delay = (event.toProgress - event.fromProgress) * STEP_MS;
+export function animateToken(node, { color, tokenIndex, target }, event, gridSize) {
+  const delay = (event.path.length - 1) * STEP_MS;
   const matches = (piece) => piece.color === color && piece.tokenIndex === tokenIndex;
-  const start = (progress) => position(getTokenCoord(color, tokenIndex, progress));
 
   if (matches(event)) {
-    const steps = getStepPathCoords(color, tokenIndex, event.fromProgress, event.toProgress);
-    const frames = [start(event.fromProgress), ...steps.map(position)];
+    const frames = event.path.map((point) => position(point, gridSize));
     frames[frames.length - 1] = target;
     return node.animate(frames, { duration: delay, easing: 'linear' });
   }
@@ -28,7 +24,7 @@ export function animateToken(node, { color, tokenIndex, target }, event) {
   const captured = event.capturedTokens?.find(matches);
   if (captured) {
     return node.animate(
-      [start(captured.fromProgress), target],
+      [position(captured.origin, gridSize), target],
       { delay, duration: CAPTURE_MS, easing: 'ease-out', fill: 'backwards' },
     );
   }

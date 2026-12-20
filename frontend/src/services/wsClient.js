@@ -2,50 +2,67 @@ export function getDefaultBackendUrl() {
   return import.meta.env?.VITE_BACKEND_URL || window.location.origin;
 }
 
-export function socketUrl(address, clientId) {
+function serverUrl(address) {
   const base = address.trim().replace(/\/+$/, '');
   const url = new URL(/^[a-z]+:\/\//i.test(base) ? base : `http://${base}`);
   if (!['http:', 'https:', 'ws:', 'wss:'].includes(url.protocol) || url.search || url.hash) {
     throw new Error('Enter the server address without a query or fragment.');
   }
+  return url;
+}
+
+export function socketUrl(address) {
+  const url = serverUrl(address);
   url.protocol = url.protocol.replace('http', 'ws');
-  url.pathname = `${url.pathname.replace(/\/$/, '')}/ws/${clientId}`;
+  url.pathname = `${url.pathname.replace(/\/$/, '')}/ws`;
   return url.href;
 }
 
-function generateClientId() {
-  return globalThis.crypto?.randomUUID?.() || `client-${Math.random().toString(36).slice(2)}`;
+export function apiUrl(address, path) {
+  const url = serverUrl(address);
+  url.protocol = url.protocol.replace('ws', 'http');
+  url.pathname = `${url.pathname.replace(/\/$/, '')}/api/${path}`;
+  return url;
+}
+
+export async function fetchBoard(address, signal = AbortSignal.timeout(TIMEOUT)) {
+  try {
+    const response = await fetch(apiUrl(address, 'board'), { signal });
+    if (response.ok) return await response.json();
+  } catch (err) {
+    if (err.name === 'AbortError') throw err;
+  }
+  throw new Error('Could not load the board. Check the game server in Settings.');
 }
 
 const TIMEOUT = 6000;
 
 // Each browser tab owns one socket. Acks finish requests, broadcasts update every player.
-class WsMultiplayerClient {
-  clientId = generateClientId();
+class GameClient {
+  clientId = null;
   ws = null;
   pending = new Map();
   reqCounter = 0;
 
   connect(address, onRoom, onDisconnect) {
-    const url = socketUrl(address, this.clientId);
+    const url = socketUrl(address);
     this.disconnect();
 
     return new Promise((resolve, reject) => {
       const ws = new WebSocket(url);
       this.ws = ws;
       const timer = setTimeout(() => {
-        reject(new Error('Connection timed out. Check the multiplayer server in Settings.'));
+        reject(new Error('Connection timed out. Check the game server in Settings.'));
         this.disconnect();
       }, TIMEOUT);
 
-      ws.onopen = () => {
-        clearTimeout(timer);
-        resolve();
-      };
-
       ws.onmessage = ({ data }) => {
         const message = JSON.parse(data);
-        if (message.type === 'ack') {
+        if (message.type === 'connected') {
+          clearTimeout(timer);
+          this.clientId = message.clientId;
+          resolve();
+        } else if (message.type === 'ack') {
           const request = this.pending.get(message.requestId);
           if (!request) return;
           clearTimeout(request.timeout);
@@ -59,7 +76,7 @@ class WsMultiplayerClient {
 
       ws.onclose = () => {
         clearTimeout(timer);
-        reject(new Error('Could not connect. Check the multiplayer server in Settings.'));
+        reject(new Error('Could not connect. Check the game server in Settings.'));
         this.disconnect();
         onDisconnect();
       };
@@ -67,15 +84,17 @@ class WsMultiplayerClient {
   }
 
   disconnect() {
+    this.clientId = null;
     if (this.ws) {
       this.ws.onclose = null;
+      this.ws.onmessage = null;
       this.ws.onmessage = null;
       this.ws.close();
       this.ws = null;
     }
     for (const entry of this.pending.values()) {
       clearTimeout(entry.timeout);
-      entry.reject(new Error('Lost connection to the room.'));
+      entry.reject(new Error('Lost connection to the game server.'));
     }
     this.pending.clear();
   }
@@ -83,7 +102,7 @@ class WsMultiplayerClient {
   sendAction(action, payload = {}) {
     return new Promise((resolve, reject) => {
       if (this.ws?.readyState !== WebSocket.OPEN) {
-        reject(new Error('Lost connection to the room.'));
+        reject(new Error('Lost connection to the game server.'));
         return;
       }
       const requestId = `req-${++this.reqCounter}`;
@@ -98,4 +117,4 @@ class WsMultiplayerClient {
   }
 }
 
-export const wsClient = new WsMultiplayerClient();
+export const wsClient = new GameClient();

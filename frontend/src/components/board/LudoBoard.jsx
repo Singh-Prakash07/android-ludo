@@ -1,12 +1,12 @@
 import { useLayoutEffect, useMemo, useRef } from 'react';
-import { COLOR_THEME } from '../../engine/constants.js';
+import { COLOR_THEME } from '../shared/colors.js';
 import { useGame } from '../../context/GameContext.jsx';
 import BoardTiles from './BoardTiles.jsx';
 import { layoutTokens } from './tokenLayout.js';
 import { animateToken } from './turnAnimation.js';
 import './LudoBoard.css';
 
-function Token({ token, event, turnId, movable, onMove }) {
+function Token({ token, event, gridSize, turnId, movable, onMove }) {
   const node = useRef(null);
   const previousTurn = useRef(turnId);
   const { color, tokenIndex, width, target } = token;
@@ -16,10 +16,10 @@ function Token({ token, event, turnId, movable, onMove }) {
   useLayoutEffect(() => {
     if (previousTurn.current === turnId) return;
     previousTurn.current = turnId;
-    if (event.tokenIndex == null || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const animation = animateToken(node.current, token, event);
+    if (!event.path || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const animation = animateToken(node.current, token, event, gridSize);
     return () => animation?.cancel();
-  }, [turnId, token, event]);
+  }, [turnId, token, event, gridSize]);
 
   return (
     <div
@@ -28,7 +28,7 @@ function Token({ token, event, turnId, movable, onMove }) {
       style={{
         ...target, width,
         '--color': theme.primary, '--light': theme.light, '--dark': theme.dark,
-        '--steps': hopping ? event.toProgress - event.fromProgress : 0,
+        '--steps': hopping ? event.path.length - 1 : 0,
       }}
     >
       <button
@@ -45,19 +45,20 @@ function Token({ token, event, turnId, movable, onMove }) {
 }
 
 export default function LudoBoard() {
-  const { gameState, current, isLocalTurn, isAnimating, loading, moveToken } = useGame();
+  const { board, gameState, current, isLocalTurn, isAnimating, loading, moveToken } = useGame();
   const { activeColors, players, validMoves, phase, lastEvent, turnId } = gameState;
-  const tokens = useMemo(() => layoutTokens(players), [players]);
+  const tokens = useMemo(() => layoutTokens(players, board), [players, board]);
   const canMove = isLocalTurn && !isAnimating && !loading && phase === 'MOVE';
 
   return (
     <div className="board-frame">
       <div className="board-wrap">
-        <BoardTiles activeColors={activeColors} turnColor={current.color} />
+        <BoardTiles board={board} activeColors={activeColors} turnColor={current.color} />
         {tokens.map((token) => (
           <Token
             key={`${token.color}-${token.tokenIndex}`}
             token={token}
+            gridSize={board.gridSize}
             event={lastEvent}
             turnId={turnId}
             movable={canMove && current.color === token.color && validMoves.includes(token.tokenIndex)}

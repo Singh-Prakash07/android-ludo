@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ArrowLeft, Crown, Share2, UserRoundPlus } from 'lucide-react';
 import { useGame } from '../../context/GameContext.jsx';
-import { COLOR_THEME, getActiveCornerColors } from '../../engine/constants.js';
+import { COLOR_THEME } from '../shared/colors.js';
 import './LobbyScreen.css';
 
 function RoomInvite({ code }) {
@@ -39,9 +39,9 @@ function RoomInvite({ code }) {
 }
 
 export default function LobbyScreen() {
-  const { room, clientId, isHost, error, loading, startFriendGame, exitSession } = useGame();
+  const { room, board, clientId, isHost, error, loading, startFriendGame, exitSession } = useGame();
   const count = room.players.length;
-  const colors = getActiveCornerColors(Math.max(2, count));
+  const colors = board.colorsByCount[Math.max(2, count)];
 
   return (
     <div className="panel lobby-page">
@@ -67,8 +67,8 @@ export default function LobbyScreen() {
       </section>
       {error && <p role="alert" className="error-banner">{error}</p>}
       {isHost ? (
-        <button className="action primary" disabled={loading || count < 2} onClick={startFriendGame}>
-          {count > 1 ? 'Start Game' : 'Need one more player'}
+        <button className="action primary" disabled={loading || !room.canStart} onClick={startFriendGame}>
+          {room.canStart ? 'Start Game' : 'Need one more player'}
         </button>
       ) : (
         <p>Waiting for the host to start the game…</p>

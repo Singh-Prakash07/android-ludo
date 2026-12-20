@@ -1,4 +1,6 @@
 import random
+from .ai_logic import choose_ai_move
+from .board_coords import game_view
 from .game_logic import (
     create_initial_game_state,
     mark_player_disconnected,
@@ -8,11 +10,12 @@ from .game_logic import (
 )
 
 CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+CODE_LENGTH = 6
 
 
 def generate_room_code(existing_rooms: dict) -> str:
     for _ in range(50):
-        code = "".join(random.choice(CODE_CHARS) for _ in range(6))
+        code = "".join(random.choice(CODE_CHARS) for _ in range(CODE_LENGTH))
         if code not in existing_rooms:
             return code
     raise RuntimeError("Failed to generate unique room code")
@@ -37,24 +40,46 @@ def _player_name(players: list[dict], requested: str | None) -> str:
     return f"Player {len(players) + 1}"
 
 
+def _turn_client_id(room: dict) -> str | None:
+    """Return the socket that controls the current seat, including Pass & Play."""
+    state = room["gameState"]
+    if not state or state["phase"] == "GAME_OVER":
+        return None
+    player = state["players"][state["currentTurnIndex"]]
+    if player["isAI"]:
+        return None
+    return room["hostId"] if room["mode"] == "local" else player["id"]
+
+
+def _enough_players(room: dict) -> bool:
+    return sum(not player["disconnected"] for player in room["players"]) >= 2
+
+
 class RoomManager:
     def __init__(self):
         self.rooms: dict[str, dict] = {}
         self.client_to_room: dict[str, str] = {}
 
     def serialize_room(self, room: dict) -> dict:
+        ready = _enough_players(room)
+        game = game_view(room["gameState"]) if room["gameState"] else None
+        if game:
+            game["turnClientId"] = _turn_client_id(room)
         return {
             "code": room["code"],
+            "mode": room["mode"],
             "hostId": room["hostId"],
             "maxPlayers": room["maxPlayers"],
             "status": room["status"],
+            "canStart": ready and room["status"] == "LOBBY",
+            "canRestart": ready and room["gameState"] is not None,
             "players": [dict(p) for p in room["players"]],
-            "gameState": room["gameState"],
+            "gameState": game,
         }
 
     def get_room(self, code: str) -> dict | None:
         room = self.rooms.get(code.strip().upper())
-        return self.serialize_room(room) if room else None
+        return self.serialize_room(room) if room and room["mode"] == "friends" else None
 
     def create_room(self, client_id: str, max_players: int = 4, name: str | None = None) -> dict:
         self.leave_current_room(client_id)
@@ -73,6 +98,7 @@ class RoomManager:
         }
         room = {
             "code": code,
+            "mode": "friends",
             "hostId": client_id,
             "maxPlayers": clamped_max,
             "status": "LOBBY",
@@ -83,13 +109,35 @@ class RoomManager:
         self.client_to_room[client_id] = code
         return {"ok": True, "room": self.serialize_room(room)}
 
+    def start_local_game(self, client_id: str, mode: str, count: int, name: str | None = None) -> dict:
+        if mode not in ("local", "computer"):
+            return {"ok": False, "error": "Choose Pass & Play or vs Computer."}
+        if type(count) is not int or not 2 <= count <= 4:
+            return {"ok": False, "error": "Choose 2, 3, or 4 players."}
+
+        # Only the owning device has a socket. The other seats are private to this game.
+        self.create_room(client_id, count, name)
+        room = self.rooms[self.client_to_room[client_id]]
+        room["mode"] = mode
+        for index in range(1, count):
+            is_ai = mode == "computer"
+            seat_name = f"Bot {index}" if is_ai else f"Player {index + 1}"
+            room["players"].append({
+                "id": f"{client_id}:{index}",
+                "name": _player_name(room["players"], seat_name),
+                "isHost": False,
+                "isAI": is_ai,
+                "disconnected": False,
+            })
+        return self.start_game(client_id)
+
     def join_room(self, client_id: str, raw_code: str, name: str | None = None) -> dict:
         code = raw_code.strip().upper() if isinstance(raw_code, str) else ""
-        if len(code) < 4:
-            return {"ok": False, "error": "Please enter a valid room code."}
+        if len(code) != CODE_LENGTH or not code.isascii() or not code.isalnum():
+            return {"ok": False, "error": "Enter the six characters from your invite."}
 
         room = self.rooms.get(code)
-        if not room:
+        if not room or room["mode"] != "friends":
             return {"ok": False, "error": f'Room "{code}" not found. Check the code and try again.'}
 
         if room["status"] != "LOBBY":
@@ -123,7 +171,7 @@ class RoomManager:
             return {"ok": False, "error": "Only the host can start the game."}
         if room["status"] != "LOBBY":
             return {"ok": False, "error": "Game is already in progress."}
-        if len(room["players"]) < 2:
+        if not _enough_players(room):
             return {"ok": False, "error": "At least 2 players are required to start."}
 
         room["status"] = "PLAYING"
@@ -136,8 +184,7 @@ class RoomManager:
         if not room or not room["gameState"]:
             return None, {"ok": False, "error": "Active game not found."}
 
-        current_player = room["gameState"]["players"][room["gameState"]["currentTurnIndex"]]
-        if current_player["id"] != client_id:
+        if _turn_client_id(room) != client_id:
             return None, {"ok": False, "error": "Not your turn."}
         if room["gameState"]["phase"] != expected_phase:
             msg = (
@@ -166,6 +213,26 @@ class RoomManager:
         room["gameState"] = move_token(room["gameState"], token_index)
         return {"ok": True, "room": self.serialize_room(room)}
 
+    def bot_turn(self, client_id: str) -> dict | None:
+        room = self.rooms.get(self.client_to_room.get(client_id))
+        if not room or room["mode"] != "computer":
+            return None
+        state = room["gameState"]
+        if state["phase"] == "GAME_OVER" or not state["players"][state["currentTurnIndex"]]["isAI"]:
+            return None
+        return state
+
+    def advance_bot(self, client_id: str) -> dict:
+        state = self.bot_turn(client_id)
+        if state is None:
+            raise ValueError("No computer turn is pending.")
+        room = self.rooms[self.client_to_room[client_id]]
+        if state["phase"] == "ROLL":
+            room["gameState"] = roll_dice(state)
+        else:
+            room["gameState"] = move_token(state, choose_ai_move(state))
+        return self.serialize_room(room)
+
     def restart_game(self, client_id: str) -> dict:
         code = self.client_to_room.get(client_id)
         room = self.rooms.get(code) if code else None
@@ -173,8 +240,7 @@ class RoomManager:
             return {"ok": False, "error": "Active game not found."}
         if room["hostId"] != client_id:
             return {"ok": False, "error": "Only the host can restart the game."}
-        connected_players = [p for p in room["players"] if not p["disconnected"]]
-        if len(connected_players) < 2:
+        if not _enough_players(room):
             return {"ok": False, "error": "At least 2 connected players are required to restart."}
 
         room["gameState"] = restart_game_state(room["gameState"])
@@ -205,6 +271,10 @@ class RoomManager:
         room = self.rooms.get(code)
         if not room:
             return None
+
+        if room["mode"] != "friends":
+            self.rooms.pop(code)
+            return {"deleted": True, "code": code}
 
         if room["status"] == "LOBBY":
             self._promote_host_if_needed(room, client_id)
