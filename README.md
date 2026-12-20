@@ -1,221 +1,92 @@
-# Ludo Arena — Play Ludo Online or vs Computer
+# Ludo Arena
 
-A modern, 2D animated Ludo game you can play on your **PC, Android phone, or iPhone** right in the browser.  
-**Python and FastAPI run every match**, including Pass & Play and vs Computer. Keep the server running while you play. React draws the board, animates moves and sends player actions over WebSockets.
+Play Ludo in your browser with 2 to 4 players. You can pass one phone around, play against the computer, or invite friends to join from their own devices.
 
-Pass & Play and computer matches are private to the device that starts them. Closing the tab or losing the connection ends that match. Friend rooms support multiple devices.
+**Keep the Python server running while you play.** It runs all three modes, including games on one device. Matches are kept in memory, so restarting the server ends any games in progress.
 
-FastAPI assigns a player ID when a tab connects to `/ws`. The server validates room codes and sends turn permissions, board coordinates and sound cues. The browser fetches each WAV clip from `/api/sounds/{cue}.wav` on first use and reuses it during play. A blocked sound never prevents a move.
+## Run the game
 
----
+You'll need [Python 3.10 or newer](https://www.python.org/downloads/) and [Node.js LTS](https://nodejs.org/) with npm.
 
-## Tech Stack Used
+### 1. Build the game
 
-| Part | Technology | What It Does |
-| --- | --- | --- |
-| **Frontend** | React 19 + Vite 6 | Game screens, player input, sound and animation |
-| **2D Graphics** | SVG + CSS Keyframe Animations | Crisp 15×15 board, tile-by-tile token hopping, dice spin, capture knockback, confetti win screen |
-| **Backend** | Python 3 + FastAPI (`0.168`) + Uvicorn (`0.57`) | Game rules, bot decisions, board paths, private matches and friend rooms |
-| **Testing** | Pytest (`9.2`) + Node Test Runner | Automated tests for Ludo rules, board coordinates, AI, and WebSocket rooms |
+Open a terminal in the project folder and run these commands.
 
----
-
-## What This Game Can Do
-
-- **Pass & Play** lets two to four people take turns on one device.
-- **Play with Computer**: Pick **2, 3, or 4 players** and play immediately against smart AI bots (`Bot 1`, `Bot 2`, `Bot 3`).
-- **Play with Friends (Live Rooms)**:
-  - Host clicks **Play with Friends** and gets a 6-character code.
-  - Friends type the code into **Join with Code** and click **Join Room**.
-  - Players are named automatically (`Player 1`, `Player 2`, `Player 3`, `Player 4`) — no sign-up needed.
-  - Host clicks **Start Game** as soon as 2 or more players join.
-- **Smart Single Board**:
-  - **2 Players** automatically sit on opposite diagonal corners (**Red** and **Yellow**).
-  - **3 Players** activate **Red, Green, Yellow**; **4 Players** activate all 4 corners.
-- **Classic Ludo Rules**:
-  - Roll a **6** to bring a token out of home.
-  - If all playable tokens are on the same square or all are in the yard, one moves automatically. Choose a glowing token when there are different moves.
-  - Star tiles are **safe** (no captures).
-  - Land on an opponent's token to knock it back to their home yard and earn a **bonus roll**.
-  - Roll **6** or reach the center triangle for a **bonus roll** (rolling three **6**s in a row passes the turn).
-- **Win Celebration & Same-Room Restart**:
-  - Confetti, trophy banner, and final rankings (`#1`–`#4`).
-  - Only the **Host** sees **Restart Game**, which resets the board for the **exact same players in the same room** without changing the room code.
-
----
-
-## Folder Guide
-
-```text
-ludo/
-├── README.md
-├── backend/                  # Python game server for all three modes
-│   ├── venv/                 # Python virtual environment (ready to use)
-│   ├── requirements.txt      # FastAPI, Uvicorn, WebSockets, Pytest, HTTPX
-│   ├── app/
-│   │   ├── main.py           # FastAPI routes and WebSocket sessions (/ws)
-│   │   ├── sounds.py         # WAV generation and game event cues
-│   │   ├── room_manager.py   # Private games, shared rooms and turn validation
-│   │   ├── game_logic.py     # Dice, automatic moves, captures, wins and restarts
-│   │   ├── ai_logic.py       # Computer player scoring and move selection
-│   │   ├── board_coords.py   # Board layout, token coordinates and animation paths
-│   │   └── constants.py      # 2/3/4 player corner mapping
-│   └── tests/
-│       ├── test_ludo_backend.py
-│       ├── test_device_games.py
-│       └── test_services.py
-└── frontend/                 # React.js + Vite web app
-    ├── package.json
-    ├── vite.config.js        # Runs on port 5173 and allows Wi-Fi phone access
-    ├── src/
-    │   ├── context/GameContext.jsx
-    │   ├── services/         # Browser communication and audio playback
-    │   ├── hooks/            # Session, animation and preferences
-    │   └── components/       # HomeScreen, LobbyScreen, GameScreen, LudoBoard, Dice, WinOverlay
-    └── tests/
-        ├── board.test.js
-        └── services.test.js
-```
-
----
-
-## 1. Software You Need to Install (One-Time Setup)
-
-If you are setting this up on a new computer, install these free tools:
-
-1. **Python (3.10 or newer)** — https://www.python.org/downloads/
-2. **Node.js LTS (18 or newer, includes `npm`)** — https://nodejs.org/
-3. **Git** *(optional, for cloning)* — https://git-scm.com/downloads
-4. **A Web Browser** (Chrome, Safari, Edge, or Firefox)
-
-### Quick Install Commands
-
-- **macOS (using Homebrew)**:
-  ```bash
-  brew install python node git
-  ```
-- **Windows (PowerShell)**:
-  ```powershell
-  winget install Python.Python.3.12
-  winget install OpenJS.NodeJS.LTS
-  winget install Git.Git
-  ```
-  *(Important on Windows: tick **"Add Python to PATH"** if using the Python installer.)*
-- **Ubuntu / Debian Linux**:
-  ```bash
-  sudo apt update
-  sudo apt install -y python3 python3-venv python3-pip nodejs npm git
-  ```
-
----
-
-## 2. How to Run Locally on Your PC
-
-> **Good to know:** On this machine, `backend/venv` and `frontend/node_modules` are **already set up**. If you move this folder to another PC, run the "First time only" commands below first.
-
-### Step 1: Start the Python FastAPI Backend (`Port 8000`)
-
-#### On macOS / Linux
-```bash
-cd backend
-
-# First time only on a new PC:
-# python3 -m venv venv && source venv/bin/activate && pip install -r requirements.txt
-
-# Activate the virtual environment and start FastAPI:
-source venv/bin/activate
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
-```
-
-#### On Windows (PowerShell)
-```powershell
-cd backend
-
-# First time only on a new PC:
-# python -m venv venv
-# .\venv\Scripts\Activate.ps1
-# pip install -r requirements.txt
-
-# Activate the virtual environment and start FastAPI:
-.\venv\Scripts\Activate.ps1
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
-```
-*(If PowerShell blocks activation, run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once, or use Command Prompt: `venv\Scripts\activate.bat`.)*
-
-Check it works by opening `http://localhost:8000/health` — you should see `{"ok":true,"service":"ludo-fastapi-backend"}`.
-
----
-
-### Step 2: Start the React.js Frontend (`Port 5173`)
-
-Open a **second terminal** in the `ludo` folder:
-
-```bash
+```sh
 cd frontend
-
-# First time only on a new PC:
-# npm install
-
-# Start the React app:
-npm run dev
-```
-
-Now open **`http://localhost:5173`** in your browser!
-
-- Choose **Pass & Play** or **vs Computer**, pick the player count and click **Start Game**.
-- **To test multiplayer on one PC**: Open `http://localhost:5173` in **two browser tabs**. Click **Play with Friends** in Tab 1, copy the code into **Join with Code → Join Room** in Tab 2, and click **Start Game** in Tab 1.
-
----
-
-## 3. How to Play on Android & iPhone (Same Wi‑Fi)
-
-You don't need to install anything from the Play Store or App Store. Any **Android phone**, **iPhone/iPad**, and **PC** on the same Wi‑Fi can play together in the same room!
-
-### Step 1: Find Your PC's Wi‑Fi IP Address
-- **macOS**: run `ipconfig getifaddr en0` *(example: `192.168.1.25`)*
-- **Windows**: run `ipconfig` and copy the **IPv4 Address** under Wi‑Fi
-- **Linux**: run `hostname -I`
-
-### Step 2: Allow Incoming Connections (If Asked)
-If your Mac or Windows Firewall asks to allow `python` or `node` network access, click **Allow** (ports `8000` and `5173`).
-
-### Step 3: Open on Your Phones
-Make sure your **PC, Android phone, and iPhone** are on the **same Wi‑Fi**:
-
-- **Android (Chrome)**: Open `http://<YOUR_PC_IP>:5173` *(example: `http://192.168.1.25:5173`)*
-  - *Tip*: Tap `⋮` → **Add to Home screen** to use it like an app.
-- **iPhone / iPad (Safari)**: Open `http://<YOUR_PC_IP>:5173`
-  - *Tip*: Tap **Share** → **Add to Home Screen** to launch it full-screen.
-
-Vite forwards `/api` and `/ws` to FastAPI on port 8000. For a custom server, open **Settings → Game server** and enter its address, such as `192.168.1.25:8000`. This setting applies to all modes.
-
-For a single-server setup, run `npm run build` in `frontend` before starting FastAPI. Open `http://localhost:8000` to play the built app without Vite.
-
----
-
-## 4. Run Automated Tests & Build
-
-```bash
-# Backend tests (FastAPI, WebSockets, game rules and bots)
-cd backend
-source venv/bin/activate     # Windows: .\venv\Scripts\Activate.ps1
-pytest -v
-
-# Frontend tests & production build
-cd ../frontend
-npm test
+npm ci
 npm run build
+cd ../backend
 ```
 
----
+This puts the browser files in `frontend/dist` and leaves your terminal in `backend`.
 
-## 5. Common Fixes
+### 2. Start the server
 
-- **Phone says "Site can't be reached"**:
-  - Make sure both terminals are running (`uvicorn ... --host 0.0.0.0 --port 8000` and `npm run dev`).
-  - Make sure the PC and phone are on the same regular Wi‑Fi (not a Guest Wi‑Fi that blocks device-to-device traffic).
-  - Allow ports `5173` and `8000` through your PC firewall.
-- **Cannot connect to the game server**:
-  - Check that `http://localhost:8000/health` works in your browser.
-- **Port already in use**:
-  - Start FastAPI on a free port like `--port 8001`, then open **Settings → Game server** on the Home Screen and set `http://localhost:8001`.
+Use the commands for your system in the same terminal.
+
+**macOS or Linux**
+
+```sh
+python3 -m venv venv
+venv/bin/python -m pip install -r requirements.txt
+venv/bin/python -m uvicorn app.main:app
+```
+
+**Windows PowerShell**
+
+```powershell
+python -m venv venv
+.\venv\Scripts\python.exe -m pip install -r requirements.txt
+.\venv\Scripts\python.exe -m uvicorn app.main:app
+```
+
+Open [localhost:8000](http://localhost:8000) in your browser. Next time you want to play, open a terminal in `backend` and run just the last command for your system.
+
+## Choose a game mode
+
+Choose **Pass & Play** to take turns on one device or **vs Computer** to play against bots. Pick the total number of players, including yourself, and press **Start Game**.
+
+### Play with friends on separate devices
+
+Connect everyone to the same Wi-Fi network before you start.
+
+1. Stop the server with `Ctrl+C` and start it again with `--host 0.0.0.0` at the end of the command.
+2. Find the computer's local IP address in its Wi-Fi settings. If it's `192.168.1.25`, open `http://192.168.1.25:8000` on the host device.
+3. Choose **Play with Friends** and tap **Share Invite Link**. You can also give friends the six-character room code. They can open the same address and choose **Join with Code**.
+4. Once everyone has joined, the host can press **Start Game**.
+
+Use the computer's Wi-Fi address when creating the room. An invite that starts with `localhost` points to the device that opens it.
+
+## How to play
+
+- Tap the glowing die to roll. If all four pieces are in the yard, a six brings one out automatically.
+- If only one piece can move, it moves automatically. If all the pieces you can move are on the same square, one moves for you.
+- When you have a choice, tap a glowing piece. For example, on a six you can bring out a new piece or move one already on the board.
+- Land on another player's piece to send it back to the yard. Pieces on stars and starting squares are safe.
+- Roll again after a six, a capture, or getting a piece home. Three sixes in a row end your turn.
+- You need an exact roll to reach the center. The first player to get all four pieces home wins.
+
+## Working on the game
+
+Python handles the rules in [game_logic.py](backend/app/game_logic.py), chooses bot moves in [ai_logic.py](backend/app/ai_logic.py), and manages rooms and turns in [room_manager.py](backend/app/room_manager.py). It also calculates [board positions](backend/app/board_coords.py) and generates [sound effects](backend/app/sounds.py).
+
+React draws the board, animates moves, and plays sounds. FastAPI gives each browser tab a player ID when it connects to `/ws`. The browser sends the player's actions over that connection, and the server sends back the updated board.
+
+### See changes as you work
+
+Keep FastAPI running on port 8000. In a second terminal, run `npm run dev` from `frontend` and open [localhost:5173](http://localhost:5173). Vite shows your edits as you save and forwards game requests to FastAPI.
+
+To see those changes on port 8000, run `npm run build` again in `frontend`.
+
+### Run the tests
+
+| What to test | Folder | Command |
+| --- | --- | --- |
+| Game rules, bots, and rooms on macOS or Linux | `backend` | `venv/bin/python -m pytest` |
+| Game rules, bots, and rooms on Windows | `backend` | `.\venv\Scripts\python.exe -m pytest` |
+| Board animations and browser services | `frontend` | `npm test` |
+
+### If the game won't open
+
+Check [localhost:8000/health](http://localhost:8000/health) on the computer running the server. If it shows `"ok":true` but the home page is missing, build the frontend and restart FastAPI. If you're using a different server, enter its address under **Settings → Game server**.
