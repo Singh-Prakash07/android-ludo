@@ -1,5 +1,7 @@
 import { useState } from 'react';
-import { ArrowLeft, Bot, UserRound } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
+import robot from '../../assets/robot.webp';
+import titleArt from '../../assets/title.webp';
 import { useGame } from '../../context/GameContext.jsx';
 import { COLOR_THEME } from '../shared/colors.js';
 import LudoBoard from '../board/LudoBoard.jsx';
@@ -8,24 +10,36 @@ import Controls from '../shared/Controls.jsx';
 import Modal from '../shared/Modal.jsx';
 import AnimatedDice from './AnimatedDice.jsx';
 import WinCelebrationOverlay from './WinCelebrationOverlay.jsx';
+import { activeSeat, tableLayout } from './tableLayout.js';
 import './GameScreen.css';
 
-function PlayerSeat({ player }) {
-  const { current, mode, clientId } = useGame();
-  if (!player) return <span />;
-
-  const active = current.id === player.id;
-  const you = mode === 'friends' ? clientId === player.id : mode === 'computer' && !player.isAI;
-  const Icon = player.isAI ? Bot : UserRound;
+function PlayerSeat({ player, corner, active }) {
+  const { mode, clientId } = useGame();
+  const { color, isAI, disconnected, finishedCount, tokens } = player;
+  const you = mode !== 'local' && player.id === clientId;
+  const theme = COLOR_THEME[color];
   return (
     <div
-      className={`player-seat ${active ? 'active' : ''}`}
-      style={{ '--color': COLOR_THEME[player.color].primary }}
+      className={`player-seat ${corner} ${corner.endsWith('e') ? 'east' : 'west'} ${active ? 'active' : ''}`}
+      style={{ gridArea: corner, '--color': theme.primary, '--light': theme.light, '--dark': theme.dark }}
       aria-current={active ? 'step' : undefined}
+      role="group"
+      aria-label={`${player.name}, ${color}, ${finishedCount} of ${tokens.length} home`}
     >
-      <Icon aria-label={player.color} />
-      <span>{you ? 'You' : player.name}</span>
-      <small>{player.disconnected ? 'Offline' : `${player.finishedCount}/${player.tokens.length}`}</small>
+      <div className="seat-profile">
+        <div className={`portrait ${isAI ? 'bot' : 'human'} ${color}`}>
+          {isAI && <img src={robot} alt="" />}
+        </div>
+        <span className="seat-name" title={player.name}>{you ? 'You' : player.name}</span>
+      </div>
+      <div className="seat-dice">
+        <AnimatedDice player={player} active={active} />
+        {disconnected ? <small>Offline</small> : (
+          <div className="home-count" title={`${finishedCount} of ${tokens.length} home`} aria-hidden="true">
+            {tokens.map((_, index) => <i className={index < finishedCount ? 'filled' : ''} key={index} />)}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -40,16 +54,19 @@ function turnHint(game, isLocalTurn) {
   if (lastEvent.bonusTurn) return 'Bonus roll!';
   if (!isLocalTurn) return 'Waiting for a roll…';
   if (game.needsSix) return 'Roll a 6 to start';
-  return 'Roll the dice';
+  return 'Tap your die to roll';
 }
 
 export default function GameScreen() {
-  const { room, mode, current, isLocalTurn, isAnimating, gameState, error, exitSession } = useGame();
+  const { room, board, mode, clientId, current, isLocalTurn, isAnimating, gameState, error, exitSession } = useGame();
   const [leaving, setLeaving] = useState(false);
   const { players, lastEvent, phase } = gameState;
   const byColor = Object.fromEntries(players.map((player) => [player.color, player]));
+  const viewer = players.find((player) => player.id === clientId) ?? players[0];
+  const { rotation, corners } = tableLayout(board.colorsByCount[4], viewer.color);
+  const active = activeSeat(current, lastEvent, isAnimating);
   const gameOver = phase === 'GAME_OVER';
-  const yourTurn = isLocalTurn && mode !== 'local';
+  const yourTurn = mode !== 'local' && byColor[active].id === clientId;
   const title = mode === 'friends' ? `Room ${room.code}` : mode === 'computer' ? 'vs Computer' : 'Pass & Play';
 
   return (
@@ -59,27 +76,23 @@ export default function GameScreen() {
           <ArrowLeft />
         </button>
         <h1>{title}</h1>
+        <img className="game-brand" src={titleArt} alt="Ludo Arena" />
         <Controls />
       </header>
 
       <section className="match" aria-label="Ludo game">
-        <div className="seats">
-          <PlayerSeat player={byColor.red} />
-          <PlayerSeat player={byColor.green} />
-        </div>
-        <LudoBoard />
-        <div className="seats">
-          <PlayerSeat player={byColor.blue} />
-          <PlayerSeat player={byColor.yellow} />
-        </div>
+        {Object.entries(corners).map(([corner, color]) => byColor[color] && (
+          <PlayerSeat key={color} corner={corner} player={byColor[color]} active={active === color} />
+        ))}
+        <LudoBoard rotation={rotation} turnColor={active} />
       </section>
 
-      <div className="turn-panel">
-        <div aria-live="polite">
-          <h2>{yourTurn ? 'Your turn' : `${current.name}’s turn`}</h2>
-          <p>{isAnimating && rollEvents.includes(lastEvent.type) ? 'Rolling…' : turnHint(gameState, isLocalTurn)}</p>
-        </div>
-        <AnimatedDice />
+      <div className="turn-panel" aria-live="polite" aria-atomic="true">
+        <span className="turn-color" style={{ backgroundColor: COLOR_THEME[active].primary }} />
+        <h2>{yourTurn ? 'Your turn' : `${byColor[active].name}’s turn`}</h2>
+        <p>{isAnimating
+          ? rollEvents.includes(lastEvent.type) ? 'Rolling…' : 'Moving…'
+          : turnHint(gameState, isLocalTurn)}</p>
       </div>
       {error && !gameOver && <p className="error-banner" role="alert">{error}</p>}
       {leaving && !gameOver && (

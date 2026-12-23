@@ -1,6 +1,6 @@
 # Ludo Arena artwork
 
-The built-in image generation tool created the original art. The game loads local WebP files from `frontend/src/assets/`. The logo and four menu illustrations use transparency. The square sprite sheet was split into four standalone files so you can replace them individually.
+The built-in image generation tool created the original art. The game loads the images from `frontend/src/assets/`. The logo and four menu illustrations use transparency. Each menu illustration has its own file so you can replace it individually.
 
 ## palace.webp
 
@@ -22,3 +22,9 @@ All 4 separate icons need to be similar in size and easily cropped in equal quad
 ## palace-mobile.webp (based on palace.webp)
 
 Use case: compositing. Adapt this exact same beautiful landscape of an Indian lake between two lit palaces into a tall PORTRAIT 9:19 mobile phone wallpaper, full bleed, no UI. Same architecture with golden domes, flags at both far edges, same stunning twilight sky, lake, and indigo terrace with two little gold lanterns and garden flowers in far bottom corners. Keep palaces petite and pushed out toward very edges so most is open space. Keep the horizon at 62% of height, top half is open deep cobalt starry blue sky with a couple of faint shooting stars and little wisps of clouds. Keep the central area simple and free. No lettering, no game pieces, no people, no UI, no text, no moon. Vertical portrait wallpaper.
+
+## players.jpg
+
+The built-in image generation tool made this portrait sheet for the four player seats. The game uses one quarter of the image for each color.
+
+Use case: stylized-concept. Make one square 2 by 2 portrait sprite sheet for an original casual Indian board game. Divide the full image exactly in half vertically and horizontally, four equal perfectly square cells edge to edge, zero gutters or borders. One original cheerful adult character per square. Each is a close-up profile avatar facing us, head and top of shoulders, head comfortably centered with all hair inside and chin clearly visible. Render as premium polished 3D cartoon art with warm skin, expressive eyes, big friendly smiles, soft rim lighting, clean chunky silhouettes and rich color. Each has its own simple luminous radial gradient background. Top left, a young South Asian man with windswept brown hair, a red hoodie and coral background. Top right, a young South Asian woman with dark hair in a bun, round amber glasses, emerald top and mint green background. Bottom left, a young South Asian woman with long waving black hair swept to one side, gold stud earrings and yellow blouse on a sunny yellow background. Bottom right, a young South Asian man with a short neat dark beard, navy blue baseball cap worn backwards and blue T-shirt against a bright sky blue background. Clear readable faces even at 48 pixels. No text, no letters, no icons, no frames, no logos, no extra subjects. Perfect straight 2x2 edge-to-edge tiling.

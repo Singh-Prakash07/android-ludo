@@ -21,7 +21,7 @@ cd ../backend
 
 This puts the browser files in `frontend/dist` and leaves your terminal in `backend`.
 
-### 2. Start the server
+### 2. Install the Python packages
 
 Use the commands for your system in the same terminal.
 
@@ -30,7 +30,6 @@ Use the commands for your system in the same terminal.
 ```sh
 python3 -m venv venv
 venv/bin/python -m pip install -r requirements.txt
-venv/bin/python -m uvicorn app.main:app
 ```
 
 **Windows PowerShell**
@@ -38,10 +37,25 @@ venv/bin/python -m uvicorn app.main:app
 ```powershell
 python -m venv venv
 .\venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+### 3. Start the game
+
+Run the command for your system in `backend`. Next time you want to play, skip the setup and start here. If your terminal opens in the project folder, run `cd backend` first.
+
+**macOS or Linux**
+
+```sh
+venv/bin/python -m uvicorn app.main:app
+```
+
+**Windows PowerShell**
+
+```powershell
 .\venv\Scripts\python.exe -m uvicorn app.main:app
 ```
 
-Open [localhost:8000](http://localhost:8000) in your browser. Next time you want to play, open a terminal in `backend` and run just the last command for your system.
+Open [localhost:8000](http://localhost:8000) to play. Press `Ctrl+C` to stop the server. If you're editing the code, follow [See changes as you work](#see-changes-as-you-work).
 
 ## Choose a game mode
 
@@ -75,9 +89,34 @@ React draws the board, animates moves, and plays sounds. FastAPI gives each brow
 
 ### See changes as you work
 
-Keep FastAPI running on port 8000. In a second terminal, run `npm run dev` from `frontend` and open [localhost:5173](http://localhost:5173). Vite shows your edits as you save and forwards game requests to FastAPI.
+After the first setup, open two terminals in the project folder. If the server is already running on port 8000, stop it with `Ctrl+C` first.
 
-To see those changes on port 8000, run `npm run build` again in `frontend`.
+**Terminal 1 — Python backend**
+
+**macOS or Linux**
+
+```sh
+cd backend
+venv/bin/python -m uvicorn app.main:app --reload
+```
+
+**Windows PowerShell**
+
+```powershell
+cd backend
+.\venv\Scripts\python.exe -m uvicorn app.main:app --reload
+```
+
+**Terminal 2 — React frontend**
+
+```sh
+cd frontend
+npm run dev
+```
+
+Keep both terminals running and open [localhost:5173](http://localhost:5173). Vite shows your frontend changes as you save. Saving a Python file restarts the backend and ends any games in progress.
+
+To see your frontend changes on [localhost:8000](http://localhost:8000), run `npm run build` again in `frontend`.
 
 ### Run the tests
 

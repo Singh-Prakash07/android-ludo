@@ -1,7 +1,7 @@
 import { useLayoutEffect, useMemo, useRef } from 'react';
-import { COLOR_THEME } from '../shared/colors.js';
 import { useGame } from '../../context/GameContext.jsx';
 import BoardTiles from './BoardTiles.jsx';
+import TokenPin from './TokenPin.jsx';
 import { layoutTokens } from './tokenLayout.js';
 import { animateToken } from './turnAnimation.js';
 import './LudoBoard.css';
@@ -10,7 +10,6 @@ function Token({ token, event, gridSize, turnId, movable, onMove }) {
   const node = useRef(null);
   const previousTurn = useRef(turnId);
   const { color, tokenIndex, width, target } = token;
-  const theme = COLOR_THEME[color];
   const hopping = event.color === color && event.tokenIndex === tokenIndex;
 
   useLayoutEffect(() => {
@@ -27,7 +26,6 @@ function Token({ token, event, gridSize, turnId, movable, onMove }) {
       ref={node}
       style={{
         ...target, width,
-        '--color': theme.primary, '--light': theme.light, '--dark': theme.dark,
         '--steps': hopping ? event.path.length - 1 : 0,
       }}
     >
@@ -38,22 +36,22 @@ function Token({ token, event, gridSize, turnId, movable, onMove }) {
         disabled={!movable}
         onClick={() => onMove(tokenIndex)}
       >
-        <span className="pawn" />
+        <TokenPin color={color} />
       </button>
     </div>
   );
 }
 
-export default function LudoBoard() {
+export default function LudoBoard({ rotation, turnColor }) {
   const { board, gameState, current, isLocalTurn, isAnimating, loading, moveToken } = useGame();
-  const { activeColors, players, validMoves, phase, lastEvent, turnId } = gameState;
-  const tokens = useMemo(() => layoutTokens(players, board), [players, board]);
+  const { players, validMoves, phase, lastEvent, turnId } = gameState;
+  const tokens = useMemo(() => layoutTokens(players, board, rotation), [players, board, rotation]);
   const canMove = isLocalTurn && !isAnimating && !loading && phase === 'MOVE';
 
   return (
     <div className="board-frame">
-      <div className="board-wrap">
-        <BoardTiles board={board} activeColors={activeColors} turnColor={current.color} />
+      <div className="board-wrap" style={{ '--rotation': `${rotation}deg` }}>
+        <BoardTiles board={board} turnColor={turnColor} rotation={rotation} />
         {tokens.map((token) => (
           <Token
             key={`${token.color}-${token.tokenIndex}`}

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { layoutTokens, position } from '../src/components/board/tokenLayout.js';
 import { animateToken, animationDuration, ROLL_MS } from '../src/components/board/turnAnimation.js';
+import { activeSeat, tableLayout } from '../src/components/game/tableLayout.js';
 import { fetchBoard, socketUrl } from '../src/services/wsClient.js';
 
 test('the board and socket use the configured server and its path prefix', async (t) => {
@@ -15,6 +16,27 @@ test('the board and socket use the configured server and its path prefix', async
   assert.equal((await fetchBoard('localhost:8000')).url, 'http://localhost:8000/api/board');
 });
 
+test('each player sees their yard at bottom left with all four seats matching the board', () => {
+  const colors = ['red', 'green', 'yellow', 'blue'];
+  for (const color of colors) {
+    const { rotation, corners } = tableLayout(colors, color);
+    assert.equal(corners.sw, color);
+    const positions = [corners.nw, corners.ne, corners.se, corners.sw];
+    colors.forEach((seat, index) => {
+      assert.equal(positions[(index + rotation / 90) % 4], seat);
+    });
+  }
+});
+
+test('a turn change waits for the roll or move animation to finish', () => {
+  const current = { color: 'yellow' };
+  for (const type of ['NO_MOVES', 'THREE_SIXES', 'MOVE']) {
+    const event = { type, color: 'red' };
+    assert.equal(activeSeat(current, event, true), 'red');
+    assert.equal(activeSeat(current, event, false), 'yellow');
+  }
+});
+
 test('tokens use server coordinates and separate visually when stacked', () => {
   const board = { gridSize: 15, finishProgress: 56, yardProgress: -1 };
   const square = { x: 7.5, y: 1.5 };
@@ -26,6 +48,9 @@ test('tokens use server coordinates and separate visually when stacked', () => {
   assert.equal(first.target.top, '10%');
   assert.notEqual(first.target.left, second.target.left);
   assert.deepEqual(yard.target, { left: '20%', top: '40%' });
+  const [rotatedFirst, rotatedSecond] = layoutTokens(players, board, 270);
+  assert.equal(rotatedFirst.target.left, rotatedSecond.target.left);
+  assert.notEqual(rotatedFirst.target.top, rotatedSecond.target.top);
   assert.deepEqual(square, { x: 7.5, y: 1.5 });
 });
 
