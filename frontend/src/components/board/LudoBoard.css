@@ -1,24 +1,30 @@
 .board-frame {
+  grid-area: board;
   width: 100%;
   aspect-ratio: 1;
-  padding: 5px;
-  background: var(--navy) padding-box, var(--rim) border-box;
-  border: 5px solid transparent;
-  border-radius: 20px;
-  box-shadow: var(--depth);
+  border: clamp(3px, .55vmin, 6px) solid transparent;
+  padding: .76%;
+  border-radius: 2.2%;
+  background: linear-gradient(#1c3573, #091438) padding-box,
+    linear-gradient(150deg, #ffffd9, #ffe362 16%, #d3760a 36%, #fff3a6 65%, #e28712 90%, #ffe361) border-box;
+  box-shadow: 0 0 0 2px #05113d, 0 4px 0 1px #a44b0a, 0 7px 0 #050f38, 0 16px 30px #010a3599;
 }
 .board-wrap {
-  width: 100%;
   position: relative;
-  background: #fffdf6;
-  border-radius: 10px;
-  overflow: hidden;
+  width: 100%;
+  aspect-ratio: 1;
+  background: white;
+  border-radius: .75%;
+  transform: rotate(var(--rotation));
 }
-.board-wrap > svg { width: 100%; }
+.board-tiles { width: 100%; border-radius: inherit; }
+.yard-turn { animation: yard-light 1s ease-in-out infinite alternate; }
+@keyframes yard-light { to { opacity: .32; } }
 .token-node {
   position: absolute;
   aspect-ratio: 1;
-  transform: translate(-50%, -50%);
+  /* Only the board turns. Keep the pins and their shadows upright. */
+  transform: translate(-50%, -50%) rotate(calc(-1 * var(--rotation)));
   pointer-events: none;
 }
 .token-node.hopping { z-index: 1; }
@@ -29,43 +35,35 @@
   display: block;
   position: relative;
   border-radius: 50%;
+  background: radial-gradient(ellipse 47% 14% at 50% 94%, #141a42a8, #141a4200);
 }
 .token-btn:enabled { pointer-events: auto; }
 .token-btn:enabled::before {
   content: '';
   position: absolute;
-  top: 50%;
+  top: 38%;
   left: 50%;
-  width: max(100%, 26px);
-  height: max(100%, 26px);
+  width: max(100%, 28px);
+  height: max(135%, 30px);
   transform: translate(-50%, -50%);
 }
 .token-btn:enabled::after {
-  inset: -12%;
+  inset: -13%;
   border-radius: 50%;
+  z-index: -1;
 }
 .token-btn:focus-visible { outline-color: var(--navy); }
-.pawn {
+.token-pin {
   position: absolute;
-  inset: 4% 6% 0;
-  filter: drop-shadow(0 1.5px 1px #08103388);
+  width: 100%;
+  left: 0;
+  bottom: 2%;
+  filter: drop-shadow(0 1.5px 1px #04133966);
 }
-.pawn::before, .pawn::after {
-  content: '';
-  position: absolute;
-  border: 1px solid var(--dark);
-  box-shadow: inset 0 -2px 1px #0002, inset 0 1px 1px #fff8;
+.token-btn:enabled .token-pin {
+  animation: pin-lift 600ms ease-in-out infinite alternate;
+  filter: drop-shadow(0 3px 2px #04133988);
 }
-.pawn::before {
-  inset: 37% 2% 0;
-  border-radius: 60% 60% 40% 40% / 90% 90% 30% 30%;
-  background: linear-gradient(95deg, var(--color), var(--light) 25%, var(--color) 55%, var(--dark));
-}
-.pawn::after {
-  inset: -16% 10% auto;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: radial-gradient(circle at 31% 21%, white 3%, var(--light) 13%, var(--color) 42%, var(--dark) 82%);
-}
-.hopping .pawn { animation: hop 120ms ease-in-out var(--steps); }
-@keyframes hop { 50% { transform: translateY(-35%) scale(1.13); } }
+.hopping .token-pin { animation: hop 120ms ease-in-out var(--steps); }
+@keyframes pin-lift { to { transform: translateY(-17%); } }
+@keyframes hop { 50% { transform: translateY(-30%) scale(1.09); } }

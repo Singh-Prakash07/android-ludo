@@ -16,10 +16,19 @@
 .app-shell::before {
   background: #071462 url('./assets/palace.webp') center / 100% 100% no-repeat;
 }
-.app-shell:not(.home-shell)::after {
+.lobby-shell::after {
   background: #06114c85;
   backdrop-filter: blur(4px);
 }
 @media (orientation: portrait) {
   .app-shell::before { background-image: url('./assets/palace-mobile.webp'); }
+}
+.game-shell::before {
+  background: radial-gradient(ellipse at 50% 47%, #256fe1, #1545aa 53%, #091f6b 85%, #071550);
+}
+.game-shell::after {
+  background:
+    linear-gradient(135deg, #78c6ff0d 25%, transparent 25% 75%, #78c6ff0d 75%),
+    linear-gradient(45deg, #03085210 25%, transparent 25% 75%, #03085210 75%);
+  background-size: 54px 54px;
 }
