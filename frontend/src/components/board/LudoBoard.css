@@ -2,28 +2,30 @@
   grid-area: board;
   width: 100%;
   aspect-ratio: 1;
-  border: clamp(3px, .55vmin, 6px) solid transparent;
-  padding: .76%;
-  border-radius: 2.2%;
-  background: linear-gradient(#1c3573, #091438) padding-box,
-    linear-gradient(150deg, #ffffd9, #ffe362 16%, #d3760a 36%, #fff3a6 65%, #e28712 90%, #ffe361) border-box;
-  box-shadow: 0 0 0 2px #05113d, 0 4px 0 1px #a44b0a, 0 7px 0 #050f38, 0 16px 30px #010a3599;
+  box-shadow: 0 2px 6px #06142d44;
 }
 .board-wrap {
   position: relative;
   width: 100%;
   aspect-ratio: 1;
   background: white;
-  border-radius: .75%;
   transform: rotate(var(--rotation));
 }
-.board-tiles { width: 100%; border-radius: inherit; }
-.yard-turn { animation: yard-light 1s ease-in-out infinite alternate; }
-@keyframes yard-light { to { opacity: .32; } }
+.board-tiles { width: 100%; overflow: visible; }
+.board-tiles text {
+  font: 900 .74px Arial, sans-serif;
+  text-anchor: middle;
+  paint-order: stroke fill;
+  fill: white;
+  stroke: #141414;
+  stroke-width: .073;
+}
+.yard-name { filter: drop-shadow(.022px .022px .015px #0009); }
+.yard-badge { stroke: #171717; filter: drop-shadow(0 .033px .027px #0009); }
+.yard-badge text { font-size: .68px; stroke-width: .058; }
 .token-node {
   position: absolute;
   aspect-ratio: 1;
-  /* Only the board turns. Keep the pins and their shadows upright. */
   transform: translate(-50%, -50%) rotate(calc(-1 * var(--rotation)));
   pointer-events: none;
 }
@@ -35,35 +37,36 @@
   display: block;
   position: relative;
   border-radius: 50%;
-  background: radial-gradient(ellipse 47% 14% at 50% 94%, #141a42a8, #141a4200);
+  /* Each base follows the pin, including on the track and during captures. */
+  background: radial-gradient(circle closest-side, transparent 54%, #782824 58% 73%, transparent 77%);
 }
 .token-btn:enabled { pointer-events: auto; }
 .token-btn:enabled::before {
   content: '';
   position: absolute;
-  top: 38%;
+  top: 19%;
   left: 50%;
   width: max(100%, 28px);
-  height: max(135%, 30px);
+  height: max(185%, 36px);
   transform: translate(-50%, -50%);
 }
 .token-btn:enabled::after {
-  inset: -13%;
+  inset: -8%;
   border-radius: 50%;
   z-index: -1;
 }
 .token-btn:focus-visible { outline-color: var(--navy); }
-.token-pin {
+.token-pin { width: 100%; overflow: visible; }
+.token-btn .token-pin {
   position: absolute;
-  width: 100%;
   left: 0;
-  bottom: 2%;
-  filter: drop-shadow(0 1.5px 1px #04133966);
+  bottom: 35%;
+  pointer-events: none;
+  filter: drop-shadow(1px 0 1px #000e);
 }
 .token-btn:enabled .token-pin {
   animation: pin-lift 600ms ease-in-out infinite alternate;
-  filter: drop-shadow(0 3px 2px #04133988);
 }
 .hopping .token-pin { animation: hop 120ms ease-in-out var(--steps); }
-@keyframes pin-lift { to { transform: translateY(-17%); } }
+@keyframes pin-lift { to { transform: translateY(-14%); } }
 @keyframes hop { 50% { transform: translateY(-30%) scale(1.09); } }

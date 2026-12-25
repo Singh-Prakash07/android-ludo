@@ -19,10 +19,10 @@ export function layoutTokens(players, { gridSize, finishProgress, yardProgress }
     const angle = 2 * Math.PI * index / count - rotation * Math.PI / 180;
     const radius = count === 1 ? 0 : count === 2 ? .24 : .32;
     const { progress, point } = token;
-    let size = 1.04;
-    if (progress === finishProgress) size = .42;
-    if (progress === yardProgress) size = 1.23;
-    if (count > 1) size = count === 2 ? .74 : .56;
+    let size = .94;
+    if (progress === finishProgress) size = .38;
+    if (progress === yardProgress) size = 1.06;
+    if (count > 1) size = count === 2 ? .65 : .5;
 
     return {
       ...token,
