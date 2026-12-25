@@ -1,234 +1,140 @@
 .game-page {
-  --unit: min(13.8vw, 8.2dvh, 78px);
-  --gap: clamp(10px, 1.6dvh, 18px);
-  --top: clamp(48px, 8dvh, 78px);
-  --bottom: clamp(36px, 5.2dvh, 52px);
-  --space: calc(var(--top) + var(--bottom) + 4 * var(--gap));
-  --board: min(96vw, 100dvh - var(--space) - 3.04 * var(--unit) - 2 * var(--gap), 810px);
-  min-height: 100dvh;
+  --footer: clamp(48px, 8.8dvh, 90px);
+  --board: min(95.8333vw, (100dvh - 2 * var(--footer)) / 1.36, 860px);
+  --unit: calc(var(--board) * .158);
   width: 100%;
-  display: grid;
-  grid-template-rows: var(--top) 1fr var(--bottom);
-  align-items: center;
-  justify-items: center;
-  padding: var(--gap) 0;
-  gap: var(--gap);
-  overflow: clip;
-}
-.game-header {
-  --icon-size: clamp(36px, 5.6dvh, 50px);
-  width: min(94vw, 1210px);
-  display: flex;
-  align-items: center;
-  gap: clamp(8px, 1.5vw, 18px);
+  min-height: 100dvh;
   position: relative;
-}
-.game-header h1 {
-  font-size: clamp(1.03rem, 2.65dvh, 1.52rem);
-  text-shadow: 0 3px 0 #070f45;
-}
-.game-header .controls { margin-left: auto; }
-.game-brand {
-  position: absolute;
-  width: calc(var(--top) * 1.96);
-  left: 50%;
-  transform: translateX(-50%);
-  filter: drop-shadow(0 3px 2px #040a3b8c);
-}
-@media (max-width: 630px) {
-  .game-header { --icon-size: min(10vw, 42px); }
-  .game-brand { display: none; }
-  .game-header h1 {
-    position: absolute;
-    left: 50%;
-    transform: translateX(-50%);
-    white-space: nowrap;
-    font-size: min(5vw, 1.35rem);
-  }
+  display: grid;
+  place-items: center;
 }
 .match {
   display: grid;
-  grid-template: 'nw ne' auto 'board board' var(--board) 'sw se' auto / 1fr 1fr;
+  grid-template: 'nw ne' var(--unit) 'board board' var(--board) 'sw se' var(--unit) / 1fr 1fr;
   width: var(--board);
-  row-gap: var(--gap);
+  row-gap: calc(var(--unit) * .12);
   align-items: center;
 }
 .player-seat {
-  font-size: var(--unit);
   position: relative;
+  font-size: var(--unit);
+  width: 1.82em;
+  height: 1em;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  width: 2.44em;
-  height: 1.52em;
-  padding: .07em .1em;
-  background: linear-gradient(160deg, var(--light), var(--color) 42%, var(--dark)) padding-box,
-    linear-gradient(#fffe, #ffffff3d) border-box;
-  border: 2px solid transparent;
-  border-radius: .29em;
-  box-shadow: inset 0 2px 0 #fff5, inset 0 -3px 0 #00104a33, 0 3px 0 var(--dark),
-    0 3px 0 2px #030d39, 0 7px 9px #070c4666;
+  margin-inline: .5em;
+}
+.player-seat::before {
+  position: absolute;
+  content: '';
+  inset: 0;
+  background: url('./tray.svg') center / 100% 100% no-repeat;
+  filter: drop-shadow(0 1px 1px #15285399);
 }
 .player-seat.east { flex-direction: row-reverse; justify-self: end; }
-.player-seat.active {
-  box-shadow: inset 0 2px 0 #fff5, inset 0 -3px 0 #00104a33, 0 0 0 2px #fffbb7,
-    0 0 0 4px #ffa600, 0 4px 0 4px #7e3906, 0 0 22px 4px #ffd85085;
-}
-.seat-profile, .seat-dice {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  width: 1.06em;
-  gap: .045em;
-}
-.portrait {
+.player-seat.east::before { transform: scaleX(-1); }
+.seat-marker { width: .78em; padding-inline: .175em; }
+.seat-marker .token-pin { filter: drop-shadow(.02em 0 .023em #000c); }
+.seat-dice {
+  position: relative;
+  width: .94em;
+  height: .9em;
+  margin-inline: .022em;
+  border-radius: .075em;
   display: grid;
   place-items: center;
-  position: relative;
-  height: .96em;
-  width: .96em;
-  border-radius: .18em;
-  border: 2px solid #ffed9a;
-  box-shadow: 0 0 0 2px #07144188;
-  background: radial-gradient(ellipse at bottom, #bcf6ff, #328bf9 77%, #1451ad);
-  overflow: hidden;
+  background: linear-gradient(#fff6f7, #f6e2e2 22%, #eabebd 68%, #dda2a2);
+  box-shadow: inset 0 0 0 .014em #785769, inset .014em .025em .025em #fffc;
 }
-.portrait img { position: absolute; bottom: -4%; width: 110%; }
-.portrait.bot.green img { filter: hue-rotate(-75deg); }
-.portrait.bot.yellow img { filter: hue-rotate(172deg); }
-.portrait.bot.blue img { transform: scaleX(-1); }
-.portrait.human { background: url('../../assets/players.jpg') 0 0 / 202% 202%; }
-.portrait.human.green { background-position: 100% 0; }
-.portrait.human.yellow { background-position: 0 100%; }
-.portrait.human.blue { background-position: 100% 100%; }
-.seat-name {
-  display: block;
-  max-width: 100%;
-  width: 100%;
-  font: 700 clamp(9.5px, .225em, 1.1rem)/1.25 var(--display);
-  padding: 0 .24em;
-  background: #0b1953ed;
-  border-radius: .55em;
-  text-align: center;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  text-shadow: 0 1px 0 #050e42;
-  box-shadow: 0 1px 0 #fff6;
-}
-.seat-dice { gap: .07em; }
-.seat-dice .dice-btn {
-  font-size: inherit;
-  width: 1em;
-  box-shadow: inset 0 2px 5px #070c4a6e, 0 1px 1px #fff9;
-  background: #05184835;
-}
-.home-count { display: flex; gap: .058em; align-items: center; height: .18em; }
-.home-count i {
-  border-radius: 50%;
-  width: .134em;
-  aspect-ratio: 1;
-  background: #050f4685;
-  box-shadow: inset 0 1px 2px #03144688, 0 1px 0 #fff6;
-}
-.home-count i.filled { background: #fffba6; box-shadow: 0 0 0 1px #ad6700, 0 0 6px #fff; }
-.seat-dice small { font: 800 .185em/1 'Nunito', sans-serif; color: #101942; }
-
-.token-btn:enabled::after, .dice-btn:enabled .die::after {
+.seat-dice small { color: #63252e; font-size: .18em; }
+.token-btn:enabled::after {
   content: '';
   position: absolute;
   pointer-events: none;
-  border: 2.5px solid white;
-  box-shadow: 0 0 0 2px #f49905, 0 0 12px 5px #ffe733;
+  border: 2px solid white;
+  box-shadow: 0 0 0 2px #f49905, 0 0 10px 4px #ffe733;
   animation: pulse 750ms ease-in-out infinite alternate;
 }
 @keyframes pulse { to { transform: scale(1.12); opacity: .55; } }
 
-.turn-panel {
-  max-width: 96vw;
-  min-height: var(--bottom);
+.game-footer {
+  width: min(95%, 1200px);
+  height: var(--footer);
+  position: absolute;
+  bottom: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: .6em;
-  padding: 4px 1.4em;
-  font-size: clamp(.88rem, 2.1dvh, 1.25rem);
-  border-radius: 40px;
-  background: linear-gradient(90deg, #06134c00, #061348a6 14% 86%, #06134c00);
-  text-shadow: 0 2px 1px #021048;
 }
-.turn-panel h2 {
-  color: var(--gold);
-  font-size: 1.19em;
+.game-menu {
+  --icon-size: clamp(25px, 6.6vmin, 48px);
+  position: absolute;
+  left: 0;
+  border-width: clamp(2px, .46vmin, 3px);
+  border-radius: 33%;
+  background: linear-gradient(#047cd4, #004996) padding-box, var(--rim) border-box;
+  box-shadow: 0 0 0 1px #734405, 0 0 9px #ffd64b99, inset 0 0 4px #041c76;
+  color: #ffdc38;
+}
+.game-menu::after {
+  content: '';
+  position: absolute;
+  width: 44px;
+  height: 44px;
+}
+.game-menu svg { width: 80%; height: 80%; stroke-width: 3; }
+.game-page .controls { justify-content: center; }
+.turn-panel {
+  max-width: 74%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .55em;
+  font-size: clamp(.8rem, 3.5vmin, 1.08rem);
+  line-height: 1.2;
+  text-shadow: 0 1px 3px #001641, 0 1px 6px #001641;
+}
+.turn-panel strong {
+  color: #ffe073;
   white-space: nowrap;
-  text-overflow: ellipsis;
   overflow: hidden;
+  text-overflow: ellipsis;
 }
-.turn-panel p { border-left: 1px solid #a1bcff8f; padding-left: .7em; }
-.turn-color {
-  flex: none;
-  width: .88em;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  border: 1.5px solid white;
-  box-shadow: inset 0 2px 2px #fffc, inset 0 -2px 2px #0004, 0 2px 4px #02083b;
+.turn-panel span { border-left: 1px solid #fff8; padding-left: .55em; }
+.turn-panel.opening { clip-path: inset(50%); }
+@media (max-width: 540px) {
+  .turn-panel { flex-direction: column; gap: .1em; }
+  .turn-panel strong { max-width: 100%; }
+  .turn-panel span { border: 0; padding: 0; text-align: center; }
 }
 .game-page > .error-banner { position: fixed; z-index: 3; bottom: 10px; max-width: 94vw; }
-@media (max-width: 520px) {
-  .turn-panel { font-size: clamp(.78rem, 3.6vw, 1rem); padding-inline: .5em; }
-  .turn-panel h2 { max-width: 41vw; }
-  .turn-panel p { max-width: 46vw; }
-}
 
-/* Place the seats alongside the board when there's room to do so. */
+/* Keep a large board in landscape by placing the same trays along its sides. */
 @media (min-aspect-ratio: 1/1) {
   .game-page {
-    --unit: min(7.8vw, 9dvh, 88px);
-    --board: min(96vw - 3.6 * var(--unit), 100dvh - var(--space), 840px);
+    --footer: clamp(42px, 7dvh, 70px);
+    --board: min(100dvh - 2 * var(--footer), 96vw - 4.15 * var(--unit), 860px);
+    --unit: min(8.8vw, 12dvh, 115px);
   }
   .match {
     width: max-content;
     grid-template: 'nw board ne' 1fr 'sw board se' 1fr / auto var(--board) auto;
-    column-gap: calc(var(--unit) * .36);
+    column-gap: calc(var(--unit) * .24);
     row-gap: 0;
     align-items: start;
   }
+  .player-seat { margin: 0; }
   .player-seat.sw, .player-seat.se { align-self: end; }
-  .player-seat { width: 1.4em; height: 2.9em; padding: .09em; }
-  .player-seat.nw, .player-seat.ne { flex-direction: column; }
-  .player-seat.sw, .player-seat.se { flex-direction: column-reverse; }
   .player-seat .roll-arrow {
-    margin: 0;
-    inset: auto auto -.98em 50%;
+    inset: auto auto -.78em 50%;
     transform: translateX(-50%) rotate(90deg);
     animation-name: beckon-up;
   }
   .sw .roll-arrow, .se .roll-arrow {
-    inset: -.98em auto auto 50%;
+    inset: -.78em auto auto 50%;
     transform: translateX(-50%) rotate(-90deg);
     animation-name: beckon-down;
   }
 }
-@keyframes beckon-up { to { translate: 0 -16%; } }
-@keyframes beckon-down { to { translate: 0 16%; } }
-
-@media (min-aspect-ratio: 4/3) {
-  .game-page {
-    --unit: min(6.5vw, 9.8dvh, 88px);
-    --board: min(96vw - 5.65 * var(--unit), 100dvh - var(--space), 840px);
-  }
-  .player-seat.nw, .player-seat.sw { flex-direction: row; }
-  .player-seat.ne, .player-seat.se { flex-direction: row-reverse; }
-  .player-seat { width: 2.44em; height: 1.52em; }
-}
-@media (max-height: 540px) and (min-aspect-ratio: 1/1) {
-  .game-page {
-    --gap: 6px;
-    --top: 36px;
-    --bottom: 26px;
-    --unit: min(8vw, 11dvh);
-  }
-  .game-brand { display: none; }
-  .game-header { --icon-size: 33px; }
-  .turn-panel { font-size: .82rem; }
-}
+@keyframes beckon-up { to { translate: 0 -14%; } }
+@keyframes beckon-down { to { translate: 0 14%; } }

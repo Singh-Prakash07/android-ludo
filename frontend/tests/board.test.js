@@ -3,6 +3,7 @@ import test from 'node:test';
 import { layoutTokens, position } from '../src/components/board/tokenLayout.js';
 import { animateToken, animationDuration, ROLL_MS } from '../src/components/board/turnAnimation.js';
 import { activeSeat, tableLayout } from '../src/components/game/tableLayout.js';
+import { COLOR_THEME } from '../src/components/shared/colors.js';
 import { fetchBoard, socketUrl } from '../src/services/wsClient.js';
 
 test('the board and socket use the configured server and its path prefix', async (t) => {
@@ -14,6 +15,13 @@ test('the board and socket use the configured server and its path prefix', async
   assert.equal((await fetchBoard(server)).url, 'https://example.org/ludo/api/board');
   assert.equal(socketUrl('https://example.org/ludo'), 'wss://example.org/ludo/ws');
   assert.equal((await fetchBoard('localhost:8000')).url, 'http://localhost:8000/api/board');
+});
+
+test('the first player sees blue at bottom left, with red, green and yellow clockwise', () => {
+  const colors = ['red', 'green', 'yellow', 'blue'];
+  const { corners } = tableLayout(colors, colors[0]);
+  const displayed = ['sw', 'nw', 'ne', 'se'].map((corner) => COLOR_THEME[corners[corner]].name);
+  assert.deepEqual(displayed, ['blue', 'red', 'green', 'yellow']);
 });
 
 test('each player sees their yard at bottom left with all four seats matching the board', () => {

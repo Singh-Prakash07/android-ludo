@@ -32,33 +32,31 @@ function Die({ value, rolling }) {
   );
 }
 
-export default function AnimatedDice({ player, active }) {
+export default function AnimatedDice({ player }) {
   const { isLocalTurn, isAnimating, loading, gameState, rollDice } = useGame();
   const { turnId, lastEvent, phase } = gameState;
-  const ready = active && isLocalTurn && phase === 'ROLL' && !isAnimating && !loading;
+  const ready = isLocalTurn && phase === 'ROLL' && !isAnimating && !loading;
   const result = lastEvent.color === player.color && lastEvent.diceValue;
-  const rolling = active && isAnimating && rollEvents.includes(lastEvent.type);
+  const rolling = isAnimating && rollEvents.includes(lastEvent.type);
 
   return (
     <button
-      className={`dice-btn ${result ? 'has-result' : ''}`}
+      className="dice-btn"
       onClick={rollDice}
       data-silent
       aria-label={ready ? 'Roll dice' : `${player.name}’s die${result ? ` — ${result}` : ''}`}
       disabled={!ready}
     >
-      <Die key={turnId} value={result || 5} rolling={rolling} />
+      <Die key={turnId} value={result || 1} rolling={rolling} />
       {ready && (
-        <svg className="roll-arrow" viewBox="0 0 54 44" aria-hidden="true">
+        <svg className="roll-arrow" viewBox="0 0 50 60" aria-hidden="true">
           <defs>
-            <linearGradient id="arrow-fill" x2="0" y2="1">
-              <stop stopColor="#fff" /><stop offset=".38" stopColor="#ffff69" />
-              <stop offset=".62" stopColor="#ffd319" /><stop offset="1" stopColor="#ff8d0b" />
+            <linearGradient id="arrow-fill" x2="1" y2="0">
+              <stop stopColor="#f6440b" /><stop offset=".55" stopColor="#ffaf00" />
+              <stop offset="1" stopColor="#ffec00" />
             </linearGradient>
           </defs>
-          <path d="M3 22 27 3v9h23v20H27v9Z" strokeLinejoin="round" stroke="#733207" strokeWidth="5" />
-          <path d="M3 22 27 3v9h23v20H27v9Z" strokeLinejoin="round" stroke="#fff8a5" strokeWidth="2.6"
-            fill="url(#arrow-fill)" />
+          <path d="M1 30 36 1v9h12v40H36v9Z" strokeLinejoin="round" stroke="#271424" strokeWidth="2" fill="url(#arrow-fill)" />
         </svg>
       )}
     </button>

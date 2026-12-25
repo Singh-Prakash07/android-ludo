@@ -1,34 +1,33 @@
 import { memo, useId } from 'react';
 import { COLOR_THEME } from '../shared/colors.js';
 
-const shape = 'M32 3C15 3 3 15.6 3 32c0 18 18 31 26 47q3 6 6 0C43 63 61 50 61 32 61 15.6 49 3 32 3Z';
-
 function TokenPin({ color }) {
   const id = useId();
-  const { primary, light, dark } = COLOR_THEME[color];
+  const { primary, pin } = COLOR_THEME[color];
   return (
-    <svg className="token-pin" viewBox="0 0 64 86" aria-hidden="true">
+    <svg className="token-pin" viewBox="0 0 48 62" aria-hidden="true">
       <defs>
-        <radialGradient id={`${id}-body`} cx=".33" cy=".17" r=".83">
-          <stop stopColor="#fff" />
-          <stop offset=".2" stopColor={light} />
-          <stop offset=".46" stopColor={primary} />
-          <stop offset=".89" stopColor={dark} />
+        <linearGradient id={`${id}-shell`} x1="0" y1=".55" x2=".9" y2=".37">
+          <stop stopColor="#aeb4bf" />
+          <stop offset=".2" stopColor="#c6cbd5" />
+          <stop offset=".48" stopColor="#e3e4eb" />
+          <stop offset="1" stopColor="#fff" />
+        </linearGradient>
+        <linearGradient id={`${id}-core`} x1="0" y1=".6" x2="1" y2=".4">
+          <stop stopColor={pin} />
+          <stop offset=".85" stopColor={primary} />
           <stop offset="1" stopColor={primary} />
-        </radialGradient>
-        <radialGradient id={`${id}-face`} cx=".4" cy=".2" r=".83">
-          <stop stopColor={light} />
-          <stop offset=".54" stopColor={primary} />
-          <stop offset="1" stopColor={dark} />
-        </radialGradient>
+        </linearGradient>
+        <linearGradient id={`${id}-rim`} x1="0" y1="0" x2=".95" y2=".6">
+          <stop stopColor="#f7f8ff" />
+          <stop offset=".4" stopColor="#8c8f99" />
+          <stop offset="1" stopColor="#222226" />
+        </linearGradient>
       </defs>
-      <path d={shape} fill={dark} stroke="#18203f" strokeWidth="4.3" />
-      <path d={shape} fill={`url(#${id}-body)`} stroke="#fff" strokeWidth="2.65" />
-      <path d="M10 32Q9 16 27 10M12 44Q17 53 26 63" stroke="#fff" strokeLinecap="round"
-        strokeWidth="2.4" opacity=".62" fill="none" />
-      <circle cx="32" cy="33" r="20" fill={dark} />
-      <circle cx="32" cy="31" r="17.8" fill={`url(#${id}-face)`} stroke="#fff" strokeWidth="4.3" />
-      <ellipse cx="27" cy="23" rx="8.5" ry="4.25" fill="#fff" opacity=".7" transform="rotate(-25 27 23)" />
+      <path d="M24 60C19 55 3.5 36 3.5 23A20.5 20.5 0 0 1 44.5 23C44.5 36 29 55 24 60Z"
+        fill={`url(#${id}-shell)`} stroke={`url(#${id}-rim)`} strokeWidth="1.25" strokeLinejoin="round" />
+      <path d="M7 18C11 1 35 0 41 18C34 5 16 5 7 18" fill="white" opacity=".8" />
+      <circle cx="24" cy="23" r="14" fill={`url(#${id}-core)`} stroke="#000a" strokeWidth="1.6" />
     </svg>
   );
 }

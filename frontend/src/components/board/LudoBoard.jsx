@@ -1,5 +1,6 @@
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import { useGame } from '../../context/GameContext.jsx';
+import { COLOR_THEME } from '../shared/colors.js';
 import BoardTiles from './BoardTiles.jsx';
 import TokenPin from './TokenPin.jsx';
 import { layoutTokens } from './tokenLayout.js';
@@ -10,6 +11,7 @@ function Token({ token, event, gridSize, turnId, movable, onMove }) {
   const node = useRef(null);
   const previousTurn = useRef(turnId);
   const { color, tokenIndex, width, target } = token;
+  const theme = COLOR_THEME[color];
   const hopping = event.color === color && event.tokenIndex === tokenIndex;
 
   useLayoutEffect(() => {
@@ -31,7 +33,7 @@ function Token({ token, event, gridSize, turnId, movable, onMove }) {
     >
       <button
         className="token-btn"
-        aria-label={`${color} token ${tokenIndex + 1}`}
+        aria-label={`${theme.name} token ${tokenIndex + 1}`}
         data-silent
         disabled={!movable}
         onClick={() => onMove(tokenIndex)}
@@ -51,7 +53,7 @@ export default function LudoBoard({ rotation, turnColor }) {
   return (
     <div className="board-frame">
       <div className="board-wrap" style={{ '--rotation': `${rotation}deg` }}>
-        <BoardTiles board={board} turnColor={turnColor} rotation={rotation} />
+        <BoardTiles board={board} players={players} turnColor={turnColor} rotation={rotation} />
         {tokens.map((token) => (
           <Token
             key={`${token.color}-${token.tokenIndex}`}

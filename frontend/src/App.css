@@ -23,12 +23,19 @@
 @media (orientation: portrait) {
   .app-shell::before { background-image: url('./assets/palace-mobile.webp'); }
 }
+.game-shell {
+  overflow: clip;
+  background: linear-gradient(90deg, #032442, #142758 20%, #2a71ca 47% 53%, #142758 80%, #032442);
+}
 .game-shell::before {
-  background: radial-gradient(ellipse at 50% 47%, #256fe1, #1545aa 53%, #091f6b 85%, #071550);
+  position: absolute;
+  --tile: min(56vw, 55dvh, 560px);
+  --offset: calc(50% + var(--tile) / 2);
+  inset: -42vmax;
+  background: url('./assets/board-pattern.svg') var(--offset) var(--offset) / var(--tile);
+  transform: matrix(.86, .54, -.61, .73, 0, 0);
+  opacity: .14;
 }
 .game-shell::after {
-  background:
-    linear-gradient(135deg, #78c6ff0d 25%, transparent 25% 75%, #78c6ff0d 75%),
-    linear-gradient(45deg, #03085210 25%, transparent 25% 75%, #03085210 75%);
-  background-size: 54px 54px;
+  background: linear-gradient(90deg, #00193864, transparent 42% 58%, #00193864);
 }
