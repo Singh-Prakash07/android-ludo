@@ -74,7 +74,7 @@ export default function Controls({ showSettings = false }) {
             <li>Roll a 6 to bring a piece onto the board.</li>
             <li>A single possible move happens automatically. Otherwise, tap a glowing piece. Star spaces are safe.</li>
             <li>Land on a rival to send their piece back to the yard.</li>
-            <li>Roll again after a 6, a capture, or reaching home. Three 6s in a row end your turn.</li>
+            <li>Roll again after a 6, a capture, or reaching home. After two 6s in a row, the next roll can only be 1 to 5.</li>
             <li>Roll the exact number to reach the center. Bring all four pieces home first to win.</li>
           </ol>
           <button className="action primary" onClick={close}>Got it</button>

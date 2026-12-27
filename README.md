@@ -78,7 +78,7 @@ Use the computer's Wi-Fi address when creating the room. An invite that starts w
 - If only one piece can move, it moves automatically. If all the pieces you can move are on the same square, one moves for you.
 - When you have a choice, tap a glowing piece. For example, on a six you can bring out a new piece or move one already on the board.
 - Land on another player's piece to send it back to the yard. Pieces on stars and starting squares are safe.
-- Roll again after a six, a capture, or getting a piece home. Three sixes in a row end your turn.
+- Roll again after a six, a capture, or getting a piece home. If you roll two sixes in a row, your next roll can only be 1 to 5.
 - You need an exact roll to reach the center. The first player to get all four pieces home wins.
 
 ## Working on the game

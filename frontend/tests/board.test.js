@@ -38,7 +38,7 @@ test('each player sees their yard at bottom left with all four seats matching th
 
 test('a turn change waits for the roll or move animation to finish', () => {
   const current = { color: 'yellow' };
-  for (const type of ['NO_MOVES', 'THREE_SIXES', 'MOVE']) {
+  for (const type of ['NO_MOVES', 'MOVE']) {
     const event = { type, color: 'red' };
     assert.equal(activeSeat(current, event, true), 'red');
     assert.equal(activeSeat(current, event, false), 'yellow');

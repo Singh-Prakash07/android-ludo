@@ -17,7 +17,6 @@ NOTES = {
 EVENT_SOUNDS = {
     "ROLL": "roll",
     "NO_MOVES": "roll",
-    "THREE_SIXES": "roll",
     "MOVE": "move",
     "CAPTURE": "capture",
     "WIN": "win",

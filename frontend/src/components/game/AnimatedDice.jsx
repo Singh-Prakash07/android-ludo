@@ -12,17 +12,18 @@ const faces = [
   { x: 0, y: 180, pips: [1, 3, 4, 6, 7, 9] },
 ];
 
-function Die({ value, rolling }) {
+function Die({ value, rolling, maxRoll = 6 }) {
   const face = faces[value - 1];
   return (
     <span className="die" aria-hidden="true">
       <span className={`cube ${rolling ? 'rolling' : ''}`} style={{
         '--land-x': `${-face.x}deg`, '--land-y': `${-face.y}deg`, '--roll-time': `${ROLL_MS}ms`,
       }}>
-        {faces.map(({ x, y, pips }) => (
-          <span key={pips.length} className="die-face"
+        {faces.map(({ x, y, pips }, index) => (
+          <span key={index} className="die-face"
             style={{ transform: `rotateX(${x}deg) rotateY(${y}deg) translateZ(calc(var(--die) / 2))` }}>
-            {pips.map((pip) => (
+            {/* Repeat the one on the back so the spin never flashes a forbidden six. */}
+            {(index < maxRoll ? pips : faces[0].pips).map((pip) => (
               <i key={pip} style={{ gridRow: Math.ceil(pip / 3), gridColumn: ((pip - 1) % 3) + 1 }} />
             ))}
           </span>
@@ -47,7 +48,7 @@ export default function AnimatedDice({ player }) {
       aria-label={ready ? 'Roll dice' : `${player.name}’s die${result ? ` — ${result}` : ''}`}
       disabled={!ready}
     >
-      <Die key={turnId} value={result || 1} rolling={rolling} />
+      <Die key={turnId} value={result || 1} rolling={rolling} maxRoll={rolling ? lastEvent.maxRoll : 6} />
       {ready && (
         <svg className="roll-arrow" viewBox="0 0 50 60" aria-hidden="true">
           <defs>
