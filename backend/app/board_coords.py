@@ -110,6 +110,7 @@ def game_view(state: dict) -> dict:
             "type": "ROLL",
             "color": event["color"],
             "diceValue": event["diceValue"],
+            "maxRoll": event["maxRoll"],
             "sound": EVENT_SOUNDS["ROLL"],
         }
     if "tokenIndex" in event:

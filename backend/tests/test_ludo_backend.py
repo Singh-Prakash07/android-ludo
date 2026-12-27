@@ -49,9 +49,10 @@ def test_standard_ludo_rules_and_restart():
     state = move_token(state, 0)
     assert state["players"][1]["tokens"] == [6, -1, -1, -1]
 
-    # 3 consecutive 6s forfeits turn
-    state = roll_dice(state, forced_roll=6)
-    assert state["lastEvent"]["type"] == "THREE_SIXES"
+    assert state["consecutiveSixes"] == 2
+    state = roll_dice(state, forced_roll=5)
+    assert state["players"][1]["tokens"][0] == 11
+    assert state["consecutiveSixes"] == 0
     assert state["currentTurnIndex"] == 0
 
     # Capture test on non-safe track index 28
@@ -88,6 +89,39 @@ def test_standard_ludo_rules_and_restart():
     assert restarted["phase"] == "ROLL"
     assert restarted["players"][0]["tokens"] == [-1, -1, -1, -1]
     assert restarted["players"][1]["tokens"] == [-1, -1, -1, -1]
+
+
+@pytest.mark.parametrize("third_roll", range(1, 6))
+def test_only_the_roll_after_two_sixes_is_limited(monkeypatch, third_roll):
+    ranges = []
+
+    def draw(low, high):
+        ranges.append((low, high))
+        return third_roll if high == 5 else high
+
+    monkeypatch.setattr("app.game_logic.random.randint", draw)
+    state = create_initial_game_state([{"id": "a", "name": "A"}, {"id": "b", "name": "B"}])
+    state = roll_dice(state)
+    state = move_token(roll_dice(state), 0)
+    state = roll_dice(state)
+    assert state["diceValue"] == third_roll
+    assert state["players"][0]["tokens"][0] == 6 + third_roll
+    assert state["currentTurnIndex"] == 1
+    assert roll_dice(state)["diceValue"] == 6
+    assert ranges == [(1, 6), (1, 6), (1, 5), (1, 6)]
+
+
+def test_capture_on_restricted_roll_restores_six_for_same_player(monkeypatch):
+    state = create_initial_game_state([{"id": "a", "name": "A"}, {"id": "b", "name": "B"}])
+    state["players"][0]["tokens"][0] = 25
+    state["players"][1]["tokens"][0] = 2
+    state["consecutiveSixes"] = 2
+    state = roll_dice(state, forced_roll=3)
+    assert state["lastEvent"]["type"] == "CAPTURE"
+    assert state["currentTurnIndex"] == 0
+    assert state["consecutiveSixes"] == 0
+    monkeypatch.setattr("app.game_logic.random.randint", lambda low, high: high)
+    assert roll_dice(state)["diceValue"] == 6
 
 
 @pytest.mark.parametrize(("tokens", "roll", "expected", "index"), [

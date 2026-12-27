@@ -3,7 +3,7 @@ import { position } from './tokenLayout.js';
 const STEP_MS = 120;
 const CAPTURE_MS = 380;
 export const ROLL_MS = 360;
-export const rollEvents = ['ROLL', 'NO_MOVES', 'THREE_SIXES'];
+export const rollEvents = ['ROLL', 'NO_MOVES'];
 
 export function animationDuration(event) {
   if (rollEvents.includes(event.type)) return ROLL_MS;

@@ -133,30 +133,12 @@ def roll_dice(state: dict, forced_roll: int | None = None) -> dict:
     players = deepcopy(state["players"])
     current_idx = state["currentTurnIndex"]
     current_player = players[current_idx]
-    dice_value = forced_roll if forced_roll is not None else random.randint(1, 6)
-
-    if dice_value == 6 and state["consecutiveSixes"] >= 2:
-        next_idx = get_next_connected_turn_index(players, current_idx)
-        return {
-            **state,
-            "players": players,
-            "diceValue": dice_value,
-            "validMoves": [],
-            "consecutiveSixes": 0,
-            "currentTurnIndex": next_idx,
-            "phase": "ROLL",
-            "turnId": state["turnId"] + 1,
-            "statusMessage": (
-                f"{current_player['name']} rolled three 6s! "
-                f"Turn passed to {players[next_idx]['name']}"
-            ),
-            "lastEvent": {
-                "type": "THREE_SIXES",
-                "color": current_player["color"],
-                "diceValue": dice_value,
-            },
-        }
-
+    max_roll = 5 if state["consecutiveSixes"] >= 2 else 6
+    if forced_roll is not None and 1 <= forced_roll <= max_roll:
+        dice_value = forced_roll
+    else:
+        dice_value = random.randint(1, max_roll)
+    roll_details = {"color": current_player["color"], "diceValue": dice_value, "maxRoll": max_roll}
     valid_moves = get_valid_token_indices(current_player, dice_value)
 
     if not valid_moves:
@@ -174,11 +156,7 @@ def roll_dice(state: dict, forced_roll: int | None = None) -> dict:
                 f"{current_player['name']} rolled {dice_value} (no valid moves). "
                 f"{players[next_idx]['name']}'s turn"
             ),
-            "lastEvent": {
-                "type": "NO_MOVES",
-                "color": current_player["color"],
-                "diceValue": dice_value,
-            },
+            "lastEvent": {"type": "NO_MOVES", **roll_details},
         }
 
     rolled = {
@@ -189,18 +167,14 @@ def roll_dice(state: dict, forced_roll: int | None = None) -> dict:
         "phase": "MOVE",
         "turnId": state["turnId"] + 1,
         "statusMessage": f"{current_player['name']} rolled {dice_value}! Pick a glowing token",
-        "lastEvent": {
-            "type": "ROLL",
-            "color": current_player["color"],
-            "diceValue": dice_value,
-            "validMoves": valid_moves,
-        },
+        "lastEvent": {"type": "ROLL", **roll_details, "validMoves": valid_moves},
     }
 
     # Tokens on the same square (including the yard) are interchangeable.
     if len({current_player["tokens"][i] for i in valid_moves}) == 1:
         moved = move_token(rolled, valid_moves[0])
         moved["lastEvent"]["autoMove"] = True
+        moved["lastEvent"]["maxRoll"] = max_roll
         return moved
     return rolled
 

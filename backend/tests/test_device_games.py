@@ -105,6 +105,7 @@ def test_bot_acts_without_client_commands_and_returns_control(monkeypatch):
         states = [ws.receive_json()["room"]["gameState"] for _ in range(5)]
         assert [s["lastEvent"]["type"] for s in states] == ["NO_MOVES", "MOVE", "ROLL", "MOVE", "MOVE"]
         assert states[3]["players"][1]["tokens"] == [0, 0, -1, -1]
+        assert states[-1]["lastEvent"]["rollEvent"]["maxRoll"] == 5
         assert states[-1]["players"][1]["tokens"] == [2, 0, -1, -1]
         assert states[-1]["currentTurnIndex"] == 0
         assert states[-1]["phase"] == "ROLL"

@@ -36,7 +36,7 @@ function turnHint(game, isLocalTurn) {
   const actor = players.find((player) => player.color === lastEvent.color);
   if (phase === 'MOVE') return isLocalTurn ? 'Tap a glowing piece' : 'Choosing a piece…';
   if (lastEvent.type === 'NO_MOVES') return `${actor.name} rolled ${lastEvent.diceValue} • No move`;
-  if (lastEvent.type === 'THREE_SIXES') return 'Three sixes! Turn passed';
+  if (game.consecutiveSixes >= 2) return 'Two sixes! Next roll is 1–5';
   if (lastEvent.type === 'CAPTURE') return 'Capture! Bonus roll';
   if (lastEvent.bonusTurn) return 'Bonus roll!';
   if (!isLocalTurn) return 'Waiting for a roll…';
