@@ -75,7 +75,7 @@ export default function Controls({ showSettings = false }) {
             <li>A single possible move happens automatically. Otherwise, tap a glowing piece. Star spaces are safe.</li>
             <li>Land on a rival to send their piece back to the yard.</li>
             <li>Roll again after a 6, a capture, or reaching home. After two 6s in a row, the next roll can only be 1 to 5.</li>
-            <li>Roll the exact number to reach the center. Bring all four pieces home first to win.</li>
+            <li>Roll the exact number to reach the center. Once all four pieces are home, you keep your place and stop taking turns. Play continues until only one player remains.</li>
           </ol>
           <button className="action primary" onClick={close}>Got it</button>
         </Modal>

@@ -9,19 +9,20 @@ import Controls from '../shared/Controls.jsx';
 import Modal from '../shared/Modal.jsx';
 import AnimatedDice from './AnimatedDice.jsx';
 import WinCelebrationOverlay from './WinCelebrationOverlay.jsx';
-import { activeSeat, tableLayout } from './tableLayout.js';
+import { activeSeat, placeNames, tableLayout } from './tableLayout.js';
 import './GameScreen.css';
 
 function PlayerSeat({ player, corner, active }) {
-  const { color, name, disconnected, finishedCount, tokens } = player;
+  const { color, name, disconnected, finishedCount, tokens, rank } = player;
+  const progress = rank ? `${placeNames[rank - 1]} place` : `${finishedCount} of ${tokens.length} home`;
   return (
     <div
       className={`player-seat ${corner} ${corner.endsWith('e') ? 'east' : 'west'}`}
       style={{ gridArea: corner }}
       aria-current={active ? 'step' : undefined}
       role="group"
-      aria-label={`${name}, ${COLOR_THEME[color].name}, ${finishedCount} of ${tokens.length} home`}
-      title={`${name} · ${finishedCount} of ${tokens.length} home`}
+      aria-label={`${name}, ${COLOR_THEME[color].name}, ${progress}`}
+      title={`${name} · ${progress}`}
     >
       <div className="seat-marker"><TokenPin color={color} /></div>
       <div className="seat-dice">
@@ -35,6 +36,7 @@ function turnHint(game, isLocalTurn) {
   const { lastEvent, phase, players } = game;
   const actor = players.find((player) => player.color === lastEvent.color);
   if (phase === 'MOVE') return isLocalTurn ? 'Tap a glowing piece' : 'Choosing a piece…';
+  if (lastEvent.type === 'FINISH') return `${actor.name} finished ${placeNames[actor.rank - 1].toLowerCase()}!`;
   if (lastEvent.type === 'NO_MOVES') return `${actor.name} rolled ${lastEvent.diceValue} • No move`;
   if (game.consecutiveSixes >= 2) return 'Two sixes! Next roll is 1–5';
   if (lastEvent.type === 'CAPTURE') return 'Capture! Bonus roll';

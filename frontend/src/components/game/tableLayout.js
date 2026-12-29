@@ -1,3 +1,5 @@
+export const placeNames = ['First', 'Second', 'Third', 'Fourth'];
+
 // The server sends colors clockwise starting in the upper left. Rotate the
 // view once per seat, never per turn, so everyone can play from their side.
 export function tableLayout(colors, ownColor) {

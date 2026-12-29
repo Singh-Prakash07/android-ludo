@@ -1,8 +1,28 @@
 import { memo } from 'react';
 import { COLOR_THEME } from '../shared/colors.js';
+import { placeNames } from '../game/tableLayout.js';
 
 const line = '#474747';
 const labelAngles = [-90, 180, -90, 0];
+
+function PlaceLabel({ rank, rotation }) {
+  const metal = ['#ffcc34', '#dce6f6', '#f3a46c'][rank - 1];
+  return (
+    <g className="yard-place" transform={`translate(3 3) rotate(${-rotation})`}>
+      <g fill={metal} stroke="#152044" strokeWidth=".065">
+        <path d="M-.86-1.08 -.42-.78 0-1.42 .42-.78 .86-1.08 .63-.24H-.63Z" />
+        <path d="M-.66-.45H.66" />
+        <circle cy="-1.42" r=".105" />
+        <circle cx="-.86" cy="-1.08" r=".095" />
+        <circle cx=".86" cy="-1.08" r=".095" />
+        <path d="M0-.99 .15-.8 0-.61 -.15-.8Z" fill="#f54436" strokeWidth=".04" />
+      </g>
+      <text y=".99" textLength="3.48" lengthAdjust="spacingAndGlyphs" style={{ fill: metal }}>
+        {placeNames[rank - 1].toUpperCase()}
+      </text>
+    </g>
+  );
+}
 
 function Yard({ color, opposite, angle, rotation, player, active, showBadge }) {
   const theme = COLOR_THEME[color];
@@ -14,6 +34,7 @@ function Yard({ color, opposite, angle, rotation, player, active, showBadge }) {
     <g transform={`rotate(${angle} 7.5 7.5)`}>
       <rect width="6" height="6" fill={active ? theme.shade : theme.primary} />
       <rect x="1" y="1" width="4" height="4" fill="white" />
+      {player?.rank && <PlaceLabel rank={player.rank} rotation={angle + rotation} />}
       {player && (
         <text className="yard-name" transform={`translate(.5 3) rotate(${labelAngle})`}
           textLength={Math.min(player.name.length * .318, 5.48)} lengthAdjust="spacingAndGlyphs" y=".25">
@@ -58,7 +79,7 @@ function BoardTiles({ board, players, turnColor, rotation }) {
           <Yard color={color} angle={i * 90} rotation={rotation} active={turnColor === color}
             player={byColor[color]}
             opposite={colors[(i + 2) % 4]} showBadge={players.length === 4} />
-          {board.yards[color].map(([cx, cy], index) => byColor[color]?.tokens[index] !== board.yardProgress && (
+          {!byColor[color]?.rank && board.yards[color].map(([cx, cy], index) => byColor[color]?.tokens[index] !== board.yardProgress && (
             <circle key={index} cx={cx} cy={cy} r=".525" stroke="none" fill={COLOR_THEME[color].primary} />
           ))}
           {board.homeStretch[color].map(([row, col]) => (
