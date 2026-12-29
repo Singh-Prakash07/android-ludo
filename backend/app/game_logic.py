@@ -30,6 +30,7 @@ def create_initial_game_state(players_input: list[dict]) -> dict:
             "color": active_colors[idx],
             "tokens": _fresh_tokens(),
             "finishedCount": 0,
+            "rank": None,
         })
 
     first_connected = next((i for i, p in enumerate(players) if not p["disconnected"]), 0)
@@ -60,6 +61,7 @@ def restart_game_state(prev_state: dict) -> dict:
             **p,
             "tokens": _fresh_tokens(),
             "finishedCount": 0,
+            "rank": None,
         })
 
     first_connected = next((i for i, p in enumerate(fresh_players) if not p["disconnected"]), 0)
@@ -83,11 +85,15 @@ def restart_game_state(prev_state: dict) -> dict:
     }
 
 
-def get_next_connected_turn_index(players: list[dict], from_index: int) -> int:
+def _still_playing(player: dict) -> bool:
+    return not player["disconnected"] and player["finishedCount"] < TOKENS_PER_PLAYER
+
+
+def _next_turn_index(players: list[dict], from_index: int) -> int:
     total = len(players)
     for offset in range(1, total + 1):
         candidate = (from_index + offset) % total
-        if not players[candidate]["disconnected"]:
+        if _still_playing(players[candidate]):
             return candidate
     return from_index
 
@@ -105,13 +111,16 @@ def get_valid_token_indices(player: dict, dice_value: int | None) -> list[int]:
     return valid
 
 
-def compute_rankings(players: list[dict], winner_color: str) -> list[dict]:
-    def sort_key(p: dict):
-        is_winner = 1 if p["color"] == winner_color else 0
-        progress_sum = sum(-1 if t == YARD_PROGRESS else t for t in p["tokens"])
-        return (is_winner, p["finishedCount"], progress_sum)
-
-    ordered = sorted(players, key=sort_key, reverse=True)
+def compute_rankings(players: list[dict], *, final: bool) -> list[dict]:
+    # A place earned by finishing is permanent, even if that player leaves.
+    ordered = sorted((p for p in players if p["rank"] is not None), key=lambda p: p["rank"])
+    if final:
+        ordered.extend(p for p in players if _still_playing(p))
+        ordered.extend(sorted(
+            (p for p in players if p["disconnected"] and p["rank"] is None),
+            key=lambda p: (p["finishedCount"], sum(p["tokens"])),
+            reverse=True,
+        ))
     return [
         {
             "rank": idx + 1,
@@ -142,7 +151,7 @@ def roll_dice(state: dict, forced_roll: int | None = None) -> dict:
     valid_moves = get_valid_token_indices(current_player, dice_value)
 
     if not valid_moves:
-        next_idx = get_next_connected_turn_index(players, current_idx)
+        next_idx = _next_turn_index(players, current_idx)
         return {
             **state,
             "players": players,
@@ -217,20 +226,28 @@ def move_token(state: dict, token_index: int) -> dict:
                             opp["tokens"][t_idx] = YARD_PROGRESS
 
     if current_player["finishedCount"] == TOKENS_PER_PLAYER:
-        rankings = compute_rankings(players, current_player["color"])
+        current_player["rank"] = len(state["rankings"]) + 1
+        game_over = sum(_still_playing(p) for p in players) <= 1
+        rankings = compute_rankings(players, final=game_over)
+        next_idx = _next_turn_index(players, current_idx)
         return {
             **state,
             "players": players,
-            "phase": "GAME_OVER",
+            "phase": "GAME_OVER" if game_over else "ROLL",
+            "currentTurnIndex": next_idx,
             "validMoves": [],
             "consecutiveSixes": 0,
-            "winnerColor": current_player["color"],
+            "winnerColor": rankings[0]["color"],
             "rankings": rankings,
             "turnId": state["turnId"] + 1,
-            "statusMessage": f"{current_player['name']} wins the game!",
+            "statusMessage": (
+                f"{rankings[0]['name']} wins the game!" if game_over
+                else f"{current_player['name']} finished! {players[next_idx]['name']}'s turn to roll"
+            ),
             "lastEvent": {
-                "type": "WIN",
+                "type": "WIN" if game_over else "FINISH",
                 "color": current_player["color"],
+                "rank": current_player["rank"],
                 "tokenIndex": token_index,
                 "fromProgress": from_progress,
                 "toProgress": to_progress,
@@ -252,7 +269,7 @@ def move_token(state: dict, token_index: int) -> dict:
         )
         status_message = f"{reason} {current_player['name']} rolls again"
     else:
-        next_idx = get_next_connected_turn_index(players, current_idx)
+        next_idx = _next_turn_index(players, current_idx)
         next_sixes = 0
         status_message = f"{players[next_idx]['name']}'s turn to roll"
 
@@ -285,30 +302,38 @@ def mark_player_disconnected(state: dict, player_id: str) -> dict:
         return state
 
     players[idx]["disconnected"] = True
-    if state["phase"] == "GAME_OVER":
-        return {**state, "players": players}
+    if state["phase"] == "GAME_OVER" or players[idx]["rank"] is not None:
+        return {
+            **state,
+            "players": players,
+            "rankings": [
+                {**entry, "disconnected": True} if entry["id"] == player_id else entry
+                for entry in state["rankings"]
+            ],
+        }
 
-    connected = [p for p in players if not p["disconnected"]]
-    if len(connected) == 1:
-        survivor = connected[0]
-        rankings = compute_rankings(players, survivor["color"])
+    remaining = [i for i, p in enumerate(players) if _still_playing(p)]
+    if len(remaining) == 1:
+        rankings = compute_rankings(players, final=True)
         return {
             **state,
             "players": players,
             "phase": "GAME_OVER",
+            "currentTurnIndex": remaining[0],
             "validMoves": [],
-            "winnerColor": survivor["color"],
+            "consecutiveSixes": 0,
+            "winnerColor": rankings[0]["color"],
             "rankings": rankings,
             "turnId": state["turnId"] + 1,
-            "statusMessage": f"All other players disconnected. {survivor['name']} wins!",
+            "statusMessage": f"{players[idx]['name']} left. {rankings[0]['name']} wins!",
             "lastEvent": {
                 "type": "WIN_BY_DISCONNECT",
-                "color": survivor["color"],
+                "color": rankings[0]["color"],
             },
         }
 
     if idx == state["currentTurnIndex"]:
-        next_idx = get_next_connected_turn_index(players, idx)
+        next_idx = _next_turn_index(players, idx)
         return {
             **state,
             "players": players,

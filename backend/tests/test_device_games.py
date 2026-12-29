@@ -111,16 +111,77 @@ def test_bot_acts_without_client_commands_and_returns_control(monkeypatch):
         assert states[-1]["phase"] == "ROLL"
 
 
+def test_online_finishers_keep_their_places_and_cannot_take_another_turn():
+    manager = RoomManager()
+    code = manager.create_room("a")["room"]["code"]
+    for guest in ("b", "c", "d"):
+        manager.join_room(guest, code)
+    manager.start_game("a")
+    state = manager.rooms[code]["gameState"]
+    state["currentTurnIndex"] = 2
+    for player in state["players"]:
+        player.update(tokens=[56, 56, 56, 50], finishedCount=3)
+
+    def roll(player_id, value):
+        return manager.handle_roll_dice(player_id, value)["room"]["gameState"]
+
+    # A last move of six ends the player's turns, including their bonus roll.
+    first = roll("c", 6)
+    assert first["phase"] == "ROLL"
+    assert first["turnClientId"] == "d"
+    assert first["consecutiveSixes"] == 0
+    assert first["lastEvent"]["type"] == "FINISH"
+    assert first["lastEvent"]["path"][-1] == get_token_coord("yellow", 3, 56)
+    assert first["players"][2]["rank"] == 1
+    assert not manager.handle_roll_dice("c")["ok"]
+    assert roll("d", 1)["turnClientId"] == "a"
+    second = roll("a", 6)
+    assert second["phase"] == "ROLL"
+    assert second["turnClientId"] == "b"
+    assert [p["id"] for p in second["rankings"]] == ["c", "a"]
+    assert not manager.handle_roll_dice("a")["ok"]
+    assert roll("b", 2)["turnClientId"] == "d"
+    assert roll("d", 6)["turnClientId"] == "b"  # No moves, skip both finishers.
+    final = roll("b", 4)
+    assert final["phase"] == "GAME_OVER"
+    assert final["turnClientId"] is None
+    assert final["winnerColor"] == first["winnerColor"] == "yellow"
+    assert [p["id"] for p in final["rankings"]] == ["c", "a", "b", "d"]
+    assert [p["rank"] for p in final["rankings"]] == [1, 2, 3, 4]
+
+
+def test_disconnecting_after_finishing_keeps_place_and_does_not_end_match():
+    manager = RoomManager()
+    code = manager.create_room("host")["room"]["code"]
+    for guest in ("b", "c"):
+        manager.join_room(guest, code)
+    manager.start_game("host")
+    state = manager.rooms[code]["gameState"]
+    state["players"][0].update(tokens=[56, 56, 56, 55], finishedCount=3)
+    manager.handle_roll_dice("host", 1)
+    playing = manager.leave_current_room("host")["room"]["gameState"]
+    assert playing["phase"] == "ROLL"
+    assert playing["turnClientId"] == "b"
+    assert playing["rankings"][0]["id"] == "host"
+    assert playing["rankings"][0]["disconnected"]
+    final = manager.leave_current_room("b")["room"]["gameState"]
+    assert final["phase"] == "GAME_OVER"
+    assert final["winnerColor"] == "red"
+    assert [p["id"] for p in final["rankings"]] == ["host", "c", "b"]
+
+
 @pytest.mark.parametrize("mode", ["local", "computer"])
-def test_complete_four_player_game_and_restart(monkeypatch, mode):
+@pytest.mark.parametrize("count", [3, 4])
+def test_complete_game_and_restart(monkeypatch, mode, count):
     rng = random.Random(41)
     monkeypatch.setattr("app.game_logic.random.randint", rng.randint)
     manager = RoomManager()
-    room = manager.start_local_game("host", mode, 4)["room"]
+    room = manager.start_local_game("host", mode, count)["room"]
     for _ in range(3000):
         state = room["gameState"]
         if state["phase"] == "GAME_OVER":
             break
+        assert state["players"][state["currentTurnIndex"]]["rank"] is None
         if state["players"][state["currentTurnIndex"]]["isAI"]:
             room = manager.advance_bot("host")
         elif state["phase"] == "ROLL":
@@ -128,6 +189,12 @@ def test_complete_four_player_game_and_restart(monkeypatch, mode):
         else:
             room = manager.handle_move_token("host", state["validMoves"][0])["room"]
     assert state["phase"] == "GAME_OVER"
-    assert state["rankings"][0]["finishedCount"] == 4
+    assert len(state["rankings"]) == count
+    assert all(p["finishedCount"] == 4 for p in state["rankings"][:-1])
+    assert state["rankings"][-1]["finishedCount"] < 4
     assert manager.bot_turn("host") is None
-    assert manager.restart_game("host")["room"]["gameState"]["phase"] == "ROLL"
+    restarted = manager.restart_game("host")["room"]["gameState"]
+    assert restarted["phase"] == "ROLL"
+    assert restarted["rankings"] == []
+    assert restarted["winnerColor"] is None
+    assert all(p["rank"] is None for p in restarted["players"])

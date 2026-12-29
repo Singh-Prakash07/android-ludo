@@ -23,6 +23,12 @@
 .yard-name { filter: drop-shadow(.022px .022px .015px #0009); }
 .yard-badge { stroke: #171717; filter: drop-shadow(0 .033px .027px #0009); }
 .yard-badge text { font-size: .68px; stroke-width: .058; }
+.yard-place { filter: drop-shadow(0 .065px .012px #15204477); }
+.yard-place text {
+  font: 700 1.3px var(--display);
+  stroke: #152044;
+  stroke-width: .135;
+}
 .token-node {
   position: absolute;
   aspect-ratio: 1;

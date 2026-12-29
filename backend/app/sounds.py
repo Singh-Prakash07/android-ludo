@@ -19,6 +19,7 @@ EVENT_SOUNDS = {
     "NO_MOVES": "roll",
     "MOVE": "move",
     "CAPTURE": "capture",
+    "FINISH": "win",
     "WIN": "win",
 }
 

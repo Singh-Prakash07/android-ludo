@@ -19,7 +19,7 @@ export default function WinCelebrationOverlay() {
     <Modal title={`${rankings[0].name} wins!`}>
       {confetti.map((style, index) => <i key={index} className="confetti" style={style} />)}
       <Trophy className="trophy" size={54} />
-      {lastEvent.type === 'WIN_BY_DISCONNECT' && <p>All other players left the game.</p>}
+      {lastEvent.type === 'WIN_BY_DISCONNECT' && <p>The match ended after a player left.</p>}
       {mode === 'friends' && <p>Room {room.code}</p>}
       <ol className="rankings">
         {rankings.map((player) => (

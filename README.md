@@ -80,6 +80,7 @@ Use the computer's Wi-Fi address when creating the room. An invite that starts w
 - Land on another player's piece to send it back to the yard. Pieces on stars and starting squares are safe.
 - Roll again after a six, a capture, or getting a piece home. If you roll two sixes in a row, your next roll can only be 1 to 5.
 - You need an exact roll to reach the center. The first player to get all four pieces home wins.
+- In games with three or four players, your place appears in your corner when you finish. The others keep playing until only one player is left, then everyone sees the final standings.
 
 ## Working on the game
 
